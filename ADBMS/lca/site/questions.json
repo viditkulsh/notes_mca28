@@ -1,0 +1,164 @@
+{
+  "topics": {
+    "trigger": "Row-level trigger",
+    "compound": "Compound trigger",
+    "procedure": "Procedure",
+    "cursor": "Explicit cursor",
+    "parsing": "String parsing",
+    "function": "Function",
+    "index": "Index & EXPLAIN PLAN",
+    "cbo": "Optimizer & histogram"
+  },
+  "questions": [
+    {
+      "n": 1,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT trigger TRG_BANK_ACC_DUP on BANK_CUSTOMERS that blocks a new customer if the PAN number or mobile number is already registered. Compare PAN numbers ignoring spaces and letter case ('abcde 1234 f' is the same as 'ABCDE1234F'). Raise error -20101 'PAN or Mobile already registered'."
+    },
+    {
+      "n": 2,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_UPSERT_FIXED_DEPOSIT(fd_id, cust_id, principal, rate) on FIXED_DEPOSITS. If the FD does not exist, insert it with status 'ACTIVE' and maturity = principal × (1 + rate / 100). If it exists, add the new amount to the principal (top-up), update the rate and recalculate the maturity amount."
+    },
+    {
+      "n": 3,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT trigger TRG_VENDOR_GST_GUARD on SELLER_ACCOUNTS that blocks a seller whose GSTIN or support email already exists. Compare emails ignoring case. The error (-20102) must say which field is the duplicate."
+    },
+    {
+      "n": 4,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_UPDATE_SELLER_RATING(seller_id, store_name, new_score, orders_cnt) on SELLER_METRICS. Insert the seller if not found. Otherwise update the rating as a weighted average: (old_rating × old_orders + new_score × orders_cnt) / (old_orders + orders_cnt), and add orders_cnt to total_orders."
+    },
+    {
+      "n": 5,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT trigger TRG_VEHICLE_REG_CHK on FLEET_VEHICLES that blocks a vehicle whose registration plate or chassis number already exists. Normalise both values before comparing: remove spaces and hyphens and convert to upper case ('mh 12-ab 1234' is the same as 'MH12AB1234'). Raise error -20103."
+    },
+    {
+      "n": 6,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_LOG_VEHICLE_SERVICE(veh_id, reg_no, km_added, cost) on FLEET_MAINTENANCE. Create a new maintenance profile if the vehicle is not found. Otherwise add the kilometres to total_km and the cost to cumulative_expense. Set service_due to 'YES' when total km goes above 10,000, else 'NO'."
+    },
+    {
+      "n": 7,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT OR UPDATE trigger TRG_LOAN_ELIGIBILITY on LOAN_APPLICATIONS for the lending policy: an applicant with a credit score below 650 cannot apply for a loan above ₹2,00,000, and the tenure must be between 1 and 20 years. Raise error -20111."
+    },
+    {
+      "n": 8,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_COMPUTE_EMI(loan_id IN, interest_rate IN OUT, monthly_emi OUT) on HOME_LOANS. If the rate is below 7.5%, raise it to 7.5% (floor rate) and return it through the IN OUT parameter. EMI = P × r × (1 + r)^n / ((1 + r)^n − 1), where r is the monthly rate and n the tenure in months. Handle NO_DATA_FOUND (invalid loan) and ZERO_DIVIDE (0 tenure)."
+    },
+    {
+      "n": 9,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT OR UPDATE trigger TRG_COUPON_VALIDATOR on PROMO_ORDERS. Block any discount above 30% of the order total (error -20112) and calculate net_payable = order_total − discount_amt automatically."
+    },
+    {
+      "n": 10,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_PROCESS_REFUND(order_id IN, restock_fee_pct IN OUT, refund_amt OUT) on ORDER_RETURNS. Refund = order amount − restocking fee. If the item category is 'DEFECTIVE', waive the fee (set the IN OUT fee to 0). Handle NO_DATA_FOUND for an invalid order."
+    },
+    {
+      "n": 11,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT OR UPDATE trigger TRG_CARGO_LOAD_LIMIT on SHIPMENT_MANIFESTS: a MINI_VAN can carry at most 1,200 kg, a HEAVY_TRUCK at most 18,000 kg, and a HEAVY_TRUCK cannot carry hazardous cargo without approval (hazardous_flag 'Y' = no approval, 'A' = approved). Raise error -20113."
+    },
+    {
+      "n": 12,
+      "topic": "procedure",
+      "question": "Write a procedure PROC_CALC_FREIGHT_CHARGE(ship_id IN, fuel_surcharge IN OUT, total_tariff OUT) on CARGO_ORDERS. Base tariff = distance × weight × ₹10 per ton-km. If the distance is above 500 km, increase the fuel surcharge by 2% (returned through IN OUT). Total tariff = base + surcharge %. Handle NO_DATA_FOUND for an invalid shipment."
+    },
+    {
+      "n": 13,
+      "topic": "trigger",
+      "question": "Write a row-level BEFORE INSERT OR UPDATE trigger TRG_ROOM_TARIFF_CHK on HOTEL_BOOKINGS: nights must be at least 1, a SUITE must cost at least ₹8,000 per night and a DELUXE room at least ₹4,000 per night. Raise error -20114."
+    },
+    {
+      "n": 14,
+      "topic": "index",
+      "question": "Load 50,000 rows into BANK_LEDGER_ARCHIVE with a PL/SQL loop and gather statistics. Show the EXPLAIN PLAN for a query on branch_id and txn_type, then create a composite B-tree index on (branch_id, txn_type) and compare the access path and cost before and after the index."
+    },
+    {
+      "n": 15,
+      "topic": "compound",
+      "question": "Write a compound trigger TRG_TXN_BULK_DEL on AUDIT_TRANSACTIONS that blocks any single DELETE statement removing more than 2 rows (error -20121 'Bulk deletion of audit logs blocked'). Deleting 1 or 2 rows must still work."
+    },
+    {
+      "n": 16,
+      "topic": "index",
+      "question": "Load 50,000 rows into CLICKSTREAM_EVENTS. Save the EXPLAIN PLAN for a query on user_segment and event_type before and after creating a B-tree index on (user_segment, event_type), and compare COST, IO_COST and CPU_COST from PLAN_TABLE."
+    },
+    {
+      "n": 17,
+      "topic": "compound",
+      "question": "Write a compound trigger TRG_ORDER_PURGE_LIMIT on COMPLETED_ORDERS that blocks a DELETE statement removing more than 3 orders with status 'COMPLETED'. Print an alert with the count, then raise error -20122."
+    },
+    {
+      "n": 18,
+      "topic": "cbo",
+      "question": "Create LOAN_DEFAULT_CBO with 30,000 loans where only 4% have default_flag = 'Y'. Index default_flag, gather table and histogram statistics with DBMS_STATS, check them in the data dictionary, and compare the optimizer's plans for 'Y' (index range scan) and 'N' (full table scan)."
+    },
+    {
+      "n": 19,
+      "topic": "compound",
+      "question": "Write a compound trigger TRG_ROUTE_DEL_GUARD on ACTIVE_ROUTES that blocks any DELETE statement removing more than 2 routes at once (error -20123). Single-row deletes must still work."
+    },
+    {
+      "n": 20,
+      "topic": "cbo",
+      "question": "Create FLIGHT_DELAY_CBO with 30,000 flights where 9% are 'CANCELLED' and 91% 'ON_TIME'. Index delay_status, gather a histogram, and show that the optimizer uses the index for 'CANCELLED' but a full table scan for 'ON_TIME'."
+    },
+    {
+      "n": 21,
+      "topic": "compound",
+      "question": "Write a compound trigger TRG_GUEST_HIST_PROTECT on GUEST_STAYS that blocks any DELETE statement removing more than 4 guest stay records at once (error -20124)."
+    },
+    {
+      "n": 22,
+      "topic": "cursor",
+      "question": "Write a procedure PROC_ESCALATE_HIGH_VALUE_TXNS that uses an explicit cursor on DAILY_WIRE_TRANSFERS to pick the top 5 transfers above ₹5,00,000 (highest first) and insert them into RBI_COMPLIANCE_AUDIT. Use the cursor attributes %NOTFOUND, %ROWCOUNT and %ISOPEN."
+    },
+    {
+      "n": 23,
+      "topic": "parsing",
+      "question": "Write a procedure PROC_PARSE_NEFT_FEED that splits each pipe-delimited NEFT message in RAW_NEFT_FEED, e.g. 'NEFT99210|HDFC0001245|Vikram_Rao|45000', into UTR number, IFSC code, beneficiary name and transfer amount using INSTR and SUBSTR, and stores them in CLEAN_NEFT_LOGS. Show the name in proper case with spaces ('Vikram Rao')."
+    },
+    {
+      "n": 24,
+      "topic": "cursor",
+      "question": "Write a procedure PROC_ARCHIVE_VIP_CUSTOMERS that uses an explicit cursor on CUSTOMER_LIFETIME_VALUE to copy the top 5 highest-spending customers into VIP_REWARDS_TIER and print each one."
+    },
+    {
+      "n": 25,
+      "topic": "parsing",
+      "question": "Split each courier barcode in RAW_DISPATCH_TAGS, e.g. 'ORD78452#Mumbai_West@BlueDart', into order code, delivery hub and courier partner using INSTR and SUBSTR, and store them in DISPATCH_TRACKER. Order code and courier in UPPER case, hub in Initcap with spaces ('Mumbai West')."
+    },
+    {
+      "n": 26,
+      "topic": "cursor",
+      "question": "Write a procedure PROC_FLAG_DELAYED_SHIPMENTS that uses an explicit cursor on ACTIVE_DELIVERIES to insert the 5 most delayed shipments with a delay above 12 hours into SLA_BREACH_ESCALATIONS. Close the cursor properly, also when an error occurs."
+    },
+    {
+      "n": 27,
+      "topic": "parsing",
+      "question": "Split each ticket record in RAW_TICKET_DUMP, e.g. 'PNR65412:Ananya_Joshi/Pune-Nagpur', into PNR code, passenger name and route sector using INSTR and SUBSTR, and store them in PARSED_TICKETS. Underscores in names become spaces."
+    },
+    {
+      "n": 28,
+      "topic": "function",
+      "question": "Write a function FN_COMPARE_ACCOUNT_YIELD(acc1, acc2) that calculates the yearly interest (balance × rate / 100) of two accounts in SAVINGS_PORTFOLIO and returns which one earns more and by how much, 'Tie' if both are equal, or 'Account not found'."
+    },
+    {
+      "n": 29,
+      "topic": "parsing",
+      "question": "Split each OTA booking string in RAW_OTA_BOOKINGS, e.g. 'BKG3091~Kabir_Mehta~ExecutiveSuite~3', into booking reference, guest name, room type and stay nights (as a number) using INSTR and SUBSTR, and store them in CLEAN_RESERVATIONS."
+    },
+    {
+      "n": 30,
+      "topic": "function",
+      "question": "Write a function FN_SELLER_PERFORMANCE_BAND(seller_id) on VENDOR_SCORECARD that returns 'PLATINUM PARTNER' (fulfilment ≥ 98% and returns < 2%), 'GOLD PARTNER' (fulfilment ≥ 92%) or 'PROBATION' (otherwise). Call the function inline inside a SELECT."
+    }
+  ]
+}

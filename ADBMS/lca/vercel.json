@@ -1,0 +1,5 @@
+{
+  "framework": null,
+  "buildCommand": "node site/build.js",
+  "outputDirectory": "site/public"
+}
