@@ -1,18 +1,65 @@
 // ADBMS LCA website: plain JavaScript, no framework.
 // All content comes from data.js, which build.js generates.
-// Pages (hash routes):  #/  programs list   #/q/7  one program   #/q/7/postgres   #/viva
+// Pages (hash routes):
+//   #/      LCA programs   #/q/7  one program   #/q/7/postgres
+//   #/prac  practicals     #/p/3  one practical
+//   #/viva  viva revision
 
-const { topics, questions, viva } = window.LCA;
+const { topics, questions, practicals, viva } = window.LCA;
 const app = document.getElementById('app');
 
+const DB_LABEL = { oracle: 'Oracle', postgres: 'PostgreSQL' };
+
+// The LCA programs and the practicals share the same list and detail pages.
+const SETS = {
+  lca: {
+    items: questions,
+    list: '', //                          #/
+    detail: 'q', //                       #/q/7
+    prefix: 'Q', //                       Q7 in the list
+    long: 'Q', //                         Q7 above the title
+    plural: 'programs',
+    numRe: /^q?(\d{1,2})$/i, //           "7" or "q7" -> exactly Q7
+    folder: (db) => db, //                oracle/Q7_….sql
+    docTitle: 'ADBMS LCA Programs',
+    heading: 'LCA programs',
+    lead: () => `${questions.length} lab programs, each with Oracle (PL/SQL) and PostgreSQL code.
+      Preparing for the viva? <a href="#/viva">Revise ${vivaItems.length} viva questions →</a>`,
+    placeholder: 'Search: cursor, EMI, INSTR, BANK_CUSTOMERS, Q14…',
+  },
+  prac: {
+    items: practicals,
+    list: 'prac',
+    detail: 'p',
+    prefix: 'P',
+    long: 'Practical ',
+    plural: 'practicals',
+    numRe: /^[pq]?(\d{1,2})$/i, //        files are q1.sql…, so "q3" also means P3
+    folder: () => 'prac_adbms',
+    docTitle: 'ADBMS Practicals',
+    heading: 'Practicals',
+    lead: () => `${practicals.length} lab practicals with PostgreSQL code.
+      The ${questions.length} exam programs are under <a href="#/">LCA programs →</a>`,
+    placeholder: 'Search: trigger, split_part, EXPLAIN, staff, P5…',
+  },
+};
+
 // What the user typed/chose, kept while moving between pages.
-const state = { query: '', topic: 'all', homeScroll: 0, vivaQuery: '', vivaSection: 'all', showAll: false };
+const state = {
+  lca: { query: '', topic: 'all', scroll: 0 },
+  prac: { query: '', topic: 'all', scroll: 0 },
+  vivaQuery: '',
+  vivaSection: 'all',
+  showAll: false,
+};
 
 // Text used by the program search.
-questions.forEach((q) => {
-  q.meta = `q${q.n} ${q.name} ${q.title} ${q.question} ${topics[q.topic]}`.toLowerCase();
-  q.searchText = `${q.meta} ${q.oracle} ${q.postgres}`.toLowerCase();
-});
+Object.values(SETS).forEach((set) =>
+  set.items.forEach((q) => {
+    q.meta = `${set.prefix}${q.n} ${q.name} ${q.title} ${q.question} ${topics[q.topic]}`.toLowerCase();
+    q.searchText = `${q.meta} ${q.oracle || ''} ${q.postgres || ''}`.toLowerCase();
+  })
+);
 
 // All viva questions in page order, each knowing its section.
 const vivaItems = viva.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
@@ -43,7 +90,7 @@ const KEYWORDS = (
   'language execute call do drop exists order by group having desc asc distinct primary key referencing ' +
   'old new compound statement number varchar2 varchar char int integer numeric date boolean text unique ' +
   'check explain plan analyze buffers between like others strict perform notice rowtype type notfound ' +
-  'rowcount isopen found'
+  'rowcount isopen found limit cascade void record serial truncate diagnostics'
 ).split(' ');
 
 const TOKEN = new RegExp(
@@ -73,34 +120,36 @@ function vivaCard(it) {
   return `<details class="qa"${state.showAll ? ' open' : ''}><summary>${it.q}</summary><div class="answer">${it.a}</div></details>`;
 }
 
-// ---------- page: programs list ----------
+// ---------- page: list of programs (LCA or practicals) ----------
 
-function showHome() {
-  app.dataset.page = 'home';
-  document.title = 'ADBMS LCA Programs';
+function showList(key) {
+  const set = SETS[key];
+  const st = state[key];
+  app.dataset.page = key;
+  document.title = set.docTitle;
 
-  const count = (t) => questions.filter((q) => q.topic === t).length;
+  const count = (t) => set.items.filter((q) => q.topic === t).length;
+  const used = Object.keys(topics).filter((t) => count(t) > 0);
   const chip = (id, label, n) =>
-    `<button class="chip" data-topic="${id}" aria-pressed="${state.topic === id}">${esc(label)} <span>${n}</span></button>`;
+    `<button class="chip" data-topic="${id}" aria-pressed="${st.topic === id}">${esc(label)} <span>${n}</span></button>`;
 
   app.innerHTML = `
-    <h1>LCA programs</h1>
-    <p class="lead">${questions.length} lab programs, each with Oracle (PL/SQL) and PostgreSQL code.
-      Preparing for the viva? <a href="#/viva">Revise ${vivaItems.length} viva questions →</a></p>
+    <h1>${set.heading}</h1>
+    <p class="lead">${set.lead()}</p>
 
-    <input id="search" class="search" type="search" autocomplete="off" value="${esc(state.query)}"
-      placeholder="Search: cursor, EMI, INSTR, BANK_CUSTOMERS, Q14…" aria-label="Search programs">
+    <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
+      placeholder="${esc(set.placeholder)}" aria-label="Search ${set.plural}">
 
     <div class="chips">
-      ${chip('all', 'All', questions.length)}
-      ${Object.keys(topics).map((t) => chip(t, topics[t], count(t))).join('')}
+      ${chip('all', 'All', set.items.length)}
+      ${used.map((t) => chip(t, topics[t], count(t))).join('')}
     </div>
 
     <ol class="qlist">
-      ${questions.map((q) => `
+      ${set.items.map((q) => `
         <li data-n="${q.n}">
-          <a href="#/q/${q.n}">
-            <span class="qn">Q${q.n}</span>
+          <a href="#/${set.detail}/${q.n}">
+            <span class="qn">${set.prefix}${q.n}</span>
             <span class="qmain">
               <span class="qname">${esc(q.name)}</span>
               <span class="qtitle">${esc(q.title)}</span>
@@ -110,12 +159,12 @@ function showHome() {
           </a>
         </li>`).join('')}
     </ol>
-    <p class="empty" hidden>No program matches your search.</p>`;
+    <p class="empty" hidden>No ${set.plural.slice(0, -1)} matches your search.</p>`;
 
   const search = document.getElementById('search');
   search.addEventListener('input', () => {
-    state.query = search.value;
-    filterHome();
+    st.query = search.value;
+    filterList(set, st);
   });
   // Enter opens the program when only one is left.
   search.addEventListener('keydown', (e) => {
@@ -125,26 +174,26 @@ function showHome() {
 
   app.querySelectorAll('.chip').forEach((btn) =>
     btn.addEventListener('click', () => {
-      state.topic = btn.dataset.topic;
+      st.topic = btn.dataset.topic;
       app.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', b === btn));
-      filterHome();
+      filterList(set, st);
     })
   );
 
-  filterHome();
-  window.scrollTo(0, state.homeScroll);
+  filterList(set, st);
+  window.scrollTo(0, st.scroll);
 }
 
-function filterHome() {
-  const w = words(state.query);
-  const num = state.query.trim().match(/^q?(\d{1,2})$/i); // "7" or "q7" -> exactly Q7
+function filterList(set, st) {
+  const w = words(st.query);
+  const num = st.query.trim().match(set.numRe);
   let shown = 0;
 
-  questions.forEach((q) => {
+  set.items.forEach((q) => {
     const li = app.querySelector(`li[data-n="${q.n}"]`);
     const match = num ? q.n === Number(num[1]) : w.every((x) => q.searchText.includes(x));
     const inCodeOnly = !num && match && !w.every((x) => q.meta.includes(x));
-    const show = match && (state.topic === 'all' || q.topic === state.topic);
+    const show = match && (st.topic === 'all' || q.topic === st.topic);
 
     li.hidden = !show;
     li.querySelector('.incode').hidden = !inCodeOnly;
@@ -154,28 +203,32 @@ function filterHome() {
   app.querySelector('.empty').hidden = shown > 0;
 }
 
-// ---------- page: one program ----------
+// ---------- page: one program (LCA or practical) ----------
 
-function showQuestion(n, dbFromUrl) {
-  const i = questions.findIndex((q) => q.n === n);
-  const q = questions[i];
-  const prev = questions[i - 1];
-  const next = questions[i + 1];
-  const related = vivaItems.filter((it) => it.n === n);
+function showDetail(key, n, dbFromUrl) {
+  const set = SETS[key];
+  const i = set.items.findIndex((q) => q.n === n);
+  const q = set.items[i];
+  const prev = set.items[i - 1];
+  const next = set.items[i + 1];
+  const related = key === 'lca' ? vivaItems.filter((it) => it.n === n) : [];
+  const dbs = ['oracle', 'postgres'].filter((d) => q[d]); // practicals have PostgreSQL only
+  const id = (x) => `${set.prefix}${x.n}`;
+  const link = (x) => `#/${set.detail}/${x.n}`;
 
   app.dataset.page = 'question';
-  document.title = `Q${n} ${q.name} | ADBMS LCA`;
+  document.title = `${id(q)} ${q.name} | ADBMS LCA`;
 
   app.innerHTML = `
     <div class="crumbs">
-      <a href="#/">← All programs</a>
+      <a href="#/${set.list}">← All ${set.plural}</a>
       <span>
-        ${prev ? `<a href="#/q/${prev.n}">‹ Q${prev.n}</a>` : ''}
-        ${next ? `<a href="#/q/${next.n}">Q${next.n} ›</a>` : ''}
+        ${prev ? `<a href="${link(prev)}">‹ ${id(prev)}</a>` : ''}
+        ${next ? `<a href="${link(next)}">${id(next)} ›</a>` : ''}
       </span>
     </div>
 
-    <p class="eyebrow">Q${n} · ${esc(topics[q.topic])}</p>
+    <p class="eyebrow">${set.long}${n} · ${esc(topics[q.topic])}</p>
     <h1 class="mono">${esc(q.name)}</h1>
     <p class="lead">${esc(q.title)}</p>
 
@@ -186,10 +239,10 @@ function showQuestion(n, dbFromUrl) {
 
     <section class="code-card">
       <div class="code-bar">
-        <div class="tabs" role="tablist" aria-label="Database">
-          <button role="tab" data-db="oracle">Oracle</button>
-          <button role="tab" data-db="postgres">PostgreSQL</button>
-        </div>
+        ${dbs.length > 1 ? `
+          <div class="tabs" role="tablist" aria-label="Database">
+            ${dbs.map((d) => `<button role="tab" data-db="${d}">${DB_LABEL[d]}</button>`).join('')}
+          </div>` : `<span class="db-label">${DB_LABEL[dbs[0]]}</span>`}
         <div class="actions">
           <button id="copy" class="btn">Copy</button>
           <button id="download" class="btn">Download</button>
@@ -207,18 +260,23 @@ function showQuestion(n, dbFromUrl) {
       </section>` : ''}
 
     <nav class="pager">
-      ${prev ? `<a href="#/q/${prev.n}"><small>‹ Previous</small>Q${prev.n} ${esc(prev.name)}</a>` : '<span></span>'}
-      ${next ? `<a class="next" href="#/q/${next.n}"><small>Next ›</small>Q${next.n} ${esc(next.name)}</a>` : '<span></span>'}
+      ${prev ? `<a href="${link(prev)}"><small>‹ Previous</small>${id(prev)} ${esc(prev.name)}</a>` : '<span></span>'}
+      ${next ? `<a class="next" href="${link(next)}"><small>Next ›</small>${id(next)} ${esc(next.name)}</a>` : '<span></span>'}
     </nav>`;
 
-  let db = dbFromUrl === 'postgres' || dbFromUrl === 'oracle' ? dbFromUrl : savedDb();
+  let db = dbs.includes(dbFromUrl) ? dbFromUrl : dbs.includes(savedDb()) ? savedDb() : dbs[0];
 
   function showCode() {
     app.querySelectorAll('[data-db]').forEach((b) => b.setAttribute('aria-selected', b.dataset.db === db));
     document.getElementById('code').innerHTML = highlight(q[db]);
-    document.getElementById('filename').textContent = `${db}/${q[db + 'File']}`;
-    saveDb(db);
-    history.replaceState(null, '', `#/q/${n}/${db}`); // shareable link, no page reload
+    document.getElementById('filename').textContent = `${set.folder(db)}/${q[db + 'File']}`;
+    // Shareable link, no page reload. Only remember the choice when there was one to make.
+    if (dbs.length > 1) {
+      saveDb(db);
+      history.replaceState(null, '', `${link(q)}/${db}`);
+    } else {
+      history.replaceState(null, '', link(q));
+    }
   }
 
   app.querySelectorAll('[data-db]').forEach((b) =>
@@ -245,11 +303,11 @@ function showQuestion(n, dbFromUrl) {
   });
 
   document.getElementById('download').addEventListener('click', () => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([q[db] + '\n'], { type: 'text/plain' }));
-    link.download = q[db + 'File'];
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([q[db] + '\n'], { type: 'text/plain' }));
+    a.download = q[db + 'File'];
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
   showCode();
@@ -356,13 +414,22 @@ function showViva() {
 
 function route() {
   const [page, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  if (app.dataset.page === 'home') state.homeScroll = window.scrollY;
+  if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY; // leaving a list
 
-  if (page === 'q' && questions.some((q) => q.n === Number(a))) showQuestion(Number(a), b);
-  else if (page === 'viva') showViva();
-  else showHome();
+  // "q" -> lca, "p" -> prac; an unknown number falls back to that set's list.
+  const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
+  let current;
+  if (page === 'viva') {
+    showViva();
+    current = 'viva';
+  } else if (key && page === SETS[key].detail && SETS[key].items.some((q) => q.n === Number(a))) {
+    showDetail(key, Number(a), b);
+    current = key;
+  } else {
+    current = key || 'lca';
+    showList(current);
+  }
 
-  const current = page === 'viva' ? 'viva' : 'questions';
   document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === current));
 }
 

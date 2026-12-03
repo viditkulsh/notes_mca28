@@ -150,6 +150,7 @@ select { border-radius: 8px; max-width: 100%; }
   cursor: pointer;
 }
 .tabs button[aria-selected="true"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.db-label { font-size: 0.9rem; font-weight: 600; padding: 5px 8px; } /* when there is only one database */
 .actions { display: flex; gap: 6px; }
 .filename { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); padding: 8px 14px 0; background: var(--code-bg); }
 
@@ -219,4 +220,9 @@ th { background: var(--soft); }
   .answer, .qa summary { padding-left: 32px; }
   .qa summary::before { left: 12px; }
   .answer { padding-right: 12px; }
+}
+
+@media (max-width: 380px) {
+  .top nav { gap: 2px; }
+  .top nav a { padding: 6px 8px; } /* brand + three links fit on a 320px phone */
 }

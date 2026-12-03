@@ -1,12 +1,13 @@
 {
   "topics": {
     "trigger": "Row-level trigger",
+    "statement": "Statement-level trigger",
     "compound": "Compound trigger",
     "procedure": "Procedure",
     "cursor": "Explicit cursor",
     "parsing": "String parsing",
     "function": "Function",
-    "index": "Index & EXPLAIN PLAN",
+    "index": "Index & EXPLAIN",
     "cbo": "Optimizer & histogram"
   },
   "questions": [
@@ -159,6 +160,78 @@
       "n": 30,
       "topic": "function",
       "question": "Write a function FN_SELLER_PERFORMANCE_BAND(seller_id) on VENDOR_SCORECARD that returns 'PLATINUM PARTNER' (fulfilment ≥ 98% and returns < 2%), 'GOLD PARTNER' (fulfilment ≥ 92%) or 'PROBATION' (otherwise). Call the function inline inside a SELECT."
+    }
+  ],
+  "practicals": [
+    {
+      "n": 1,
+      "topic": "procedure",
+      "name": "insert_stud / update_stud",
+      "title": "Insert and update rows of student with two procedures",
+      "question": "Write down stored procedures for inserting and updating values in the table."
+    },
+    {
+      "n": 2,
+      "topic": "procedure",
+      "name": "update_salary / update_dept",
+      "title": "Procedures that take the new values as parameters and update employee",
+      "question": "Write down stored procedures to accept input values as parameters and update values of the tables."
+    },
+    {
+      "n": 3,
+      "topic": "trigger",
+      "name": "trg_duplicate_email",
+      "title": "Reject a duplicate email in friends with a BEFORE INSERT trigger",
+      "question": "Write down a DML trigger to raise an error while inserting a duplicate value in the table."
+    },
+    {
+      "n": 4,
+      "topic": "trigger",
+      "name": "trg_check_score",
+      "title": "Keep score between 0 and 100 in marks (a CHECK constraint written as a trigger)",
+      "question": "Write down a DML trigger to raise an error on violating a check constraint."
+    },
+    {
+      "n": 5,
+      "topic": "statement",
+      "name": "trg_delete_limit",
+      "title": "Block deleting more than one row of waitress",
+      "question": "Write down a DML trigger to raise an error when the user deletes more than one record from the table."
+    },
+    {
+      "n": 6,
+      "topic": "index",
+      "name": "idx_stud_marks",
+      "title": "Index on students(marks) and query performance with EXPLAIN ANALYZE",
+      "question": "Create an index and measure the performance of a query on the table."
+    },
+    {
+      "n": 7,
+      "topic": "index",
+      "name": "idx_emp_name",
+      "title": "EXPLAIN ANALYZE before and after indexing 1,00,000 employees",
+      "question": "Compare results before and after indexing, considering any sample table."
+    },
+    {
+      "n": 8,
+      "topic": "procedure",
+      "name": "copy_first_five",
+      "title": "Copy the first five rows of staff into staff_copy",
+      "question": "Write down a stored procedure for selecting the first five records and copying those five records into another table."
+    },
+    {
+      "n": 9,
+      "topic": "function",
+      "name": "higher_salaried",
+      "title": "Print everyone who earns more than a given employee in emp",
+      "question": "Write down a function which prints the higher-salaried persons from the table by inputting an employee's emp_id and name."
+    },
+    {
+      "n": 10,
+      "topic": "function",
+      "name": "copy_name_part",
+      "title": "Copy the first, middle or last name of each person into name_part",
+      "question": "Write down a function which selects a part of a name (a substring such as the first name, middle name or surname) and copies that part into another table's column."
     }
   ]
 }
