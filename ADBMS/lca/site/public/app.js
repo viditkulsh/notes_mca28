@@ -8,8 +8,6 @@
 const { topics, questions, practicals, viva } = window.LCA;
 const app = document.getElementById('app');
 
-const DB_LABEL = { oracle: 'Oracle', postgres: 'PostgreSQL' };
-
 // The LCA programs and the practicals share the same list and detail pages.
 const SETS = {
   lca: {
@@ -35,10 +33,10 @@ const SETS = {
     long: 'Practical ',
     plural: 'practicals',
     numRe: /^[pq]?(\d{1,2})$/i, //        files are q1.sql…, so "q3" also means P3
-    folder: () => 'prac_adbms',
+    folder: (db) => (db === 'oracle' ? 'prac_adbms/oracle' : 'prac_adbms'),
     docTitle: 'ADBMS Practicals',
     heading: 'Practicals',
-    lead: () => `${practicals.length} lab practicals with PostgreSQL code.
+    lead: () => `${practicals.length} lab practicals, each with Oracle (PL/SQL) and PostgreSQL code.
       The ${questions.length} exam programs are under <a href="#/">LCA programs →</a>`,
     placeholder: 'Search: trigger, split_part, EXPLAIN, staff, P5…',
   },
@@ -212,7 +210,6 @@ function showDetail(key, n, dbFromUrl) {
   const prev = set.items[i - 1];
   const next = set.items[i + 1];
   const related = key === 'lca' ? vivaItems.filter((it) => it.n === n) : [];
-  const dbs = ['oracle', 'postgres'].filter((d) => q[d]); // practicals have PostgreSQL only
   const id = (x) => `${set.prefix}${x.n}`;
   const link = (x) => `#/${set.detail}/${x.n}`;
 
@@ -239,10 +236,10 @@ function showDetail(key, n, dbFromUrl) {
 
     <section class="code-card">
       <div class="code-bar">
-        ${dbs.length > 1 ? `
-          <div class="tabs" role="tablist" aria-label="Database">
-            ${dbs.map((d) => `<button role="tab" data-db="${d}">${DB_LABEL[d]}</button>`).join('')}
-          </div>` : `<span class="db-label">${DB_LABEL[dbs[0]]}</span>`}
+        <div class="tabs" role="tablist" aria-label="Database">
+          <button role="tab" data-db="oracle">Oracle</button>
+          <button role="tab" data-db="postgres">PostgreSQL</button>
+        </div>
         <div class="actions">
           <button id="copy" class="btn">Copy</button>
           <button id="download" class="btn">Download</button>
@@ -264,19 +261,14 @@ function showDetail(key, n, dbFromUrl) {
       ${next ? `<a class="next" href="${link(next)}"><small>Next ›</small>${id(next)} ${esc(next.name)}</a>` : '<span></span>'}
     </nav>`;
 
-  let db = dbs.includes(dbFromUrl) ? dbFromUrl : dbs.includes(savedDb()) ? savedDb() : dbs[0];
+  let db = dbFromUrl === 'postgres' || dbFromUrl === 'oracle' ? dbFromUrl : savedDb();
 
   function showCode() {
     app.querySelectorAll('[data-db]').forEach((b) => b.setAttribute('aria-selected', b.dataset.db === db));
     document.getElementById('code').innerHTML = highlight(q[db]);
     document.getElementById('filename').textContent = `${set.folder(db)}/${q[db + 'File']}`;
-    // Shareable link, no page reload. Only remember the choice when there was one to make.
-    if (dbs.length > 1) {
-      saveDb(db);
-      history.replaceState(null, '', `${link(q)}/${db}`);
-    } else {
-      history.replaceState(null, '', link(q));
-    }
+    saveDb(db);
+    history.replaceState(null, '', `${link(q)}/${db}`); // shareable link, no page reload
   }
 
   app.querySelectorAll('[data-db]').forEach((b) =>

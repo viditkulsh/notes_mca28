@@ -1,13 +1,15 @@
 # ADBMS LCA website
 
-A static site for the 30 LCA programs (Oracle + PostgreSQL code), the 10 lab practicals (PostgreSQL code) and the viva questions.
+A static site for the 30 LCA programs and the 10 lab practicals (Oracle + PostgreSQL code for both) and the viva questions.
 Plain HTML, CSS and JavaScript. No framework, no npm packages.
 
 ## How it works
 
 ```
 ADBMS/
-├── prac_adbms/q1.sql … q10.sql   ← practicals P1–P10 (source, unchanged)
+├── prac_adbms/
+│   ├── q1.sql … q10.sql          ← practicals P1–P10, PostgreSQL (source, unchanged)
+│   └── oracle/q1.sql … q10.sql   ← the same practicals in Oracle PL/SQL
 └── lca/
     ├── oracle/*.sql              ← source (unchanged)
     ├── postgres/*.sql            ← source (unchanged)
@@ -24,7 +26,7 @@ ADBMS/
 ```
 
 The title and object name of each LCA program (e.g. `TRG_BANK_ACC_DUP`) come from the first comment line of the Oracle file.
-The practical files have no such header, so their name and title are written in `questions.json` (`practicals`).
+Practicals take their name and title from `questions.json` (`practicals`) instead, because the PostgreSQL files have no such header.
 The viva page reads `## N. Section` headings, `### Qn — ...` groups and `**N. Question?**` lines from the markdown file.
 
 ## Update content
@@ -54,7 +56,7 @@ Running `vercel` inside `ADBMS/lca` uploads only that folder, so `prac_adbms` is
 
 - `#/` lists the LCA programs, with search (also searches inside the code) and topic filters
 - `#/q/7` shows one program; `#/q/7/postgres` opens the PostgreSQL tab directly
-- `#/prac` lists the practicals the same way; `#/p/3` shows one (PostgreSQL only, so there are no tabs)
+- `#/prac` lists the practicals the same way; `#/p/3` shows one, `#/p/3/oracle` opens the Oracle tab directly
 - `#/viva` is the viva revision page, with search, a section filter, "Show all answers" and "Random question"
 
 Press `/` on any page to jump to the search box.

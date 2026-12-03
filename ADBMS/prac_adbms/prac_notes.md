@@ -66,6 +66,7 @@ Handy meta-commands once inside: `\dt` (list tables), `\df` (list functions and 
 | [q9.sql](q9.sql) | `emp` table — function `higher_salaried(emp_id, name)` printing everyone who earns more than that employee |
 | [q10.sql](q10.sql) | `person` → `name_part` — function `copy_name_part(1 / 2 / 3)` copying the first, middle or last name of each person into another table |
 | [trigger.sql](trigger.sql) | Trigger programming — duplicate `stud_id` check (MySQL-style syntax) |
+| [oracle/](oracle/) | Oracle PL/SQL versions of q1–q10 (same tables and data). Run them on FreeSQL or SQL*Plus, not on this Supabase database |
 
 ## Gotchas
 

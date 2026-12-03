@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const LCA = path.join(__dirname, '..'); // ADBMS/lca
-const PRAC = path.join(LCA, '..', 'prac_adbms'); // ADBMS/prac_adbms (q1.sql … q10.sql, PostgreSQL only)
+const PRAC = path.join(LCA, '..', 'prac_adbms'); // ADBMS/prac_adbms: qN.sql (PostgreSQL), oracle/qN.sql
 const OUT = path.join(__dirname, 'public', 'data.js');
 const VIVA_FILE = path.join(LCA, 'viva_ques', 'viva_questions.md');
 
@@ -24,9 +24,9 @@ function findFile(folder, n) {
   return { name, code: fs.readFileSync(path.join(dir, name), 'utf8').trimEnd() };
 }
 
-// Practical N is prac_adbms/qN.sql.
-function readPractical(n) {
-  const file = path.join(PRAC, `q${n}.sql`);
+// Practical N is prac_adbms/qN.sql (PostgreSQL) and prac_adbms/oracle/qN.sql.
+function readPractical(folder, n) {
+  const file = path.join(PRAC, folder, `q${n}.sql`);
   if (!fs.existsSync(file)) {
     // On Vercel this means files outside the Root Directory were not uploaded (see README).
     throw new Error(`Missing ${path.relative(LCA, file)} (the practicals are read from ADBMS/prac_adbms)`);
@@ -203,15 +203,18 @@ const data = {
       postgresFile: postgres.name,
     };
   }),
-  // Practicals have PostgreSQL code only; name and title come from questions.json.
+  // Practicals: name and title come from questions.json (the files have no header line to read).
   practicals: practicals.map((p) => {
-    const postgres = readPractical(p.n);
+    const oracle = readPractical('oracle', p.n);
+    const postgres = readPractical('', p.n);
     return {
       n: p.n,
       name: p.name,
       title: p.title,
       topic: p.topic,
       question: p.question,
+      oracle: oracle.code,
+      oracleFile: oracle.name,
       postgres: postgres.code,
       postgresFile: postgres.name,
     };
