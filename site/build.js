@@ -12,6 +12,7 @@ const VIVA_FILE = path.join(LCA, 'viva_ques', 'viva_questions.md');
 const JAVA = path.join(ROOT, 'JAVA', 'lca'); // assignments/A01.md … A10.md, images/
 const JAVA_MD = path.join(JAVA, 'assignments');
 const JAVA_IMG = path.join(JAVA, 'images');
+const JAVA_VIVA_FILE = path.join(JAVA, 'viva_ques', 'viva_questions.md');
 const PUBLIC = path.join(__dirname, 'public');
 const OUT = path.join(PUBLIC, 'data.js');
 const IMG_OUT = path.join(PUBLIC, 'java'); // figures are served from public/java/
@@ -103,7 +104,8 @@ function codeCard(code, file) {
     `<pre class="code"><code class="java">${esc(code)}</code></pre></div>`;
 }
 
-// opts.fallbackFile: name for a Java block with no public class; opts.where: used in error messages.
+// opts.fallbackFile: name for a Java block with no public class; opts.where: used in error messages;
+// opts.plainCode: Java blocks become plain code (viva answers), not program cards with Copy / Download.
 function mdToHtml(lines, opts = {}) {
   const out = [];
   let file = null; // set by "#### dir/File.java" for the code block right after it
@@ -120,7 +122,7 @@ function mdToHtml(lines, opts = {}) {
       if (i >= lines.length) throw new Error(`${opts.where}: code block is not closed`);
       i++;
       const text = code.join('\n');
-      if (lang === 'java') out.push(codeCard(text, file || javaFileName(text, opts.fallbackFile || 'Main.java')));
+      if (lang === 'java' && !opts.plainCode) out.push(codeCard(text, file || javaFileName(text, opts.fallbackFile || 'Main.java')));
       else out.push(`<pre><code class="${lang || 'sql'}">${esc(text)}</code></pre>`);
       file = null;
       continue;
@@ -169,8 +171,48 @@ function mdToHtml(lines, opts = {}) {
 // ---------- Viva notes ----------
 // "## 1. Title" starts a section, "### Q1 — ..." a group (per-program questions),
 // "**1. Question?**" starts a question; everything after it until the next question is the answer.
+// The Java viva file (java = { file, keys, assignments }) names programs as "A3 Q12": its groups are
+// "### A3 Q12 · A4 Q1 — Title", and "A3 Q12" / "A3" in notes and answers become links.
 
-function parseViva(md) {
+const JAVA_REF = '(?:Interface |Package )?Q\\d+(?: \\([a-z]\\))?'; // "Q12", "Package Q1", "Q9 (a)"
+
+// "A3", "Q12" -> "3/12" (the question's URL), or a build error if there is no such Java question.
+function javaKey(a, label, where, keys) {
+  const key = `${Number(a)}/${javaId(label)}`;
+  if (!keys.has(key)) throw new Error(`${where}: "A${a} ${label}" is not a Java question`);
+  return key;
+}
+
+// Links "A3 Q12" to the question and a lone "A3" to the assignment, in text only
+// (never inside tags, code or an existing link).
+function linkJavaRefs(html, where, java) {
+  const ref = new RegExp(`\\bA(\\d{1,2})\\b(?: (${JAVA_REF}))?`, 'g');
+  return html
+    .split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>|<a [\s\S]*?<\/a>|<[^>]+>)/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(ref, (m, a, label) => {
+            if (label) return `<a href="#/java/${javaKey(a, label, where, java.keys)}">${m}</a>`;
+            if (!java.assignments.has(Number(a))) throw new Error(`${where}: there is no Java assignment ${m}`);
+            return `<a href="#/java/${Number(a)}">${m}</a>`;
+          })
+    )
+    .join('');
+}
+
+// "A1 Q13 · A2 Q7 — Palindrome number" -> ["1/13", "2/7"]
+function javaGroupRefs(label, where, keys) {
+  const sep = label.indexOf(' — ');
+  if (sep < 0) throw new Error(`${where}: group "### ${label}" must look like "### A3 Q12 — Title"`);
+  return label.slice(0, sep).split(' · ').map((r) => {
+    const m = r.trim().match(new RegExp(`^A(\\d{1,2}) (${JAVA_REF})$`));
+    if (!m) throw new Error(`${where}: "${r}" in "### ${label}" must look like "A3 Q12" or "A5 Package Q1"`);
+    return javaKey(m[1], m[2], where, keys);
+  });
+}
+
+function parseViva(md, java = null) {
   const sections = [];
   let sec = null;
   let group = null;
@@ -209,18 +251,37 @@ function parseViva(md) {
     }
   }
 
+  if (!java) {
+    return sections.map((s) => ({
+      id: s.id,
+      title: s.title,
+      note: s.note ? inline(s.note).replace(/\bQ(\d{1,2})\b/g, '<a href="#/q/$1">Q$1</a>') : '',
+      items: s.items.map((it) => {
+        const g = it.group && it.group.match(/^Q(\d+)/);
+        return {
+          q: inline(it.q),
+          a: mdToHtml(it.lines),
+          group: it.group || '',
+          n: g ? Number(g[1]) : 0, // program number for "Questions on Each Program"
+          text: (it.q + ' ' + it.lines.join(' ')).toLowerCase(), // used by search
+        };
+      }),
+    }));
+  }
+
+  if (!sections.length) throw new Error(`${java.file}: no "## 1. Section" headings found`);
   return sections.map((s) => ({
     id: s.id,
     title: s.title,
-    note: s.note ? inline(s.note).replace(/\bQ(\d{1,2})\b/g, '<a href="#/q/$1">Q$1</a>') : '',
-    items: s.items.map((it) => {
-      const g = it.group && it.group.match(/^Q(\d+)/);
+    note: s.note ? linkJavaRefs(inline(s.note), `${java.file} (section ${s.id})`, java) : '',
+    items: s.items.map((it, i) => {
+      const where = `${java.file} (section ${s.id}, question ${i + 1}: ${it.q})`;
       return {
         q: inline(it.q),
-        a: mdToHtml(it.lines),
+        a: linkJavaRefs(mdToHtml(it.lines, { where, plainCode: true }), where, java),
         group: it.group || '',
-        n: g ? Number(g[1]) : 0, // program number for "Questions on Each Program"
-        text: (it.q + ' ' + it.lines.join(' ')).toLowerCase(), // used by search
+        refs: it.group ? javaGroupRefs(it.group, where, java.keys) : [], // questions this group is about
+        text: (it.q + ' ' + it.lines.join(' ')).toLowerCase(),
       };
     }),
   }));
@@ -297,10 +358,17 @@ function parseJavaFile(file) {
 function readJava() {
   const files = fs.readdirSync(JAVA_MD).filter((f) => /^A\d+\.md$/.test(f)).sort();
   const parsed = files.map(parseJavaFile).sort((x, y) => x.assignment.n - y.assignment.n);
-  return {
-    assignments: parsed.map((p) => p.assignment),
-    questions: parsed.flatMap((p) => p.items),
-  };
+  const assignments = parsed.map((p) => p.assignment);
+  const questions = parsed.flatMap((p) => p.items);
+  // Viva notes, checked against the questions they mention (JAVA/lca/viva_ques/viva_questions.md).
+  const viva = fs.existsSync(JAVA_VIVA_FILE)
+    ? parseViva(fs.readFileSync(JAVA_VIVA_FILE, 'utf8'), {
+        file: path.relative(ROOT, JAVA_VIVA_FILE),
+        keys: new Set(questions.map((q) => `${q.a}/${q.id}`)),
+        assignments: new Set(assignments.map((a) => a.n)),
+      })
+    : [];
+  return { assignments, questions, viva };
 }
 
 // Figures referenced as ![…](../images/x.png) are served from public/java/x.png.
@@ -358,14 +426,15 @@ copyJavaImages();
 
 fs.writeFileSync(
   OUT,
-  '// Generated by build.js. Do not edit; edit the SQL files, ADBMS/lca/questions.json, viva_questions.md or the Java assignment Markdown.\n' +
+  '// Generated by build.js. Do not edit; edit the SQL files, ADBMS/lca/questions.json, the viva_questions.md files or the Java assignment Markdown.\n' +
     `window.LCA = ${JSON.stringify(data)};\n` +
     `window.JAVA = ${JSON.stringify(java)};\n`
 );
 
-const vivaCount = viva.reduce((sum, s) => sum + s.items.length, 0);
+const count = (sections) => sections.reduce((sum, s) => sum + s.items.length, 0);
 console.log(
   `Wrote ${path.relative(process.cwd(), OUT)}: ${data.questions.length} programs, ${data.practicals.length} practicals, ` +
-    `${viva.length} viva sections, ${vivaCount} viva questions; ` +
-    `Java: ${java.assignments.length} assignments, ${java.questions.length} questions`
+    `${viva.length} viva sections, ${count(viva)} viva questions; ` +
+    `Java: ${java.assignments.length} assignments, ${java.questions.length} questions, ` +
+    `${java.viva.length} viva sections, ${count(java.viva)} viva questions`
 );

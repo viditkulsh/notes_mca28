@@ -3,7 +3,7 @@
 A static site for revising lab work:
 
 - **ADBMS:** the 30 LCA programs and the 10 lab practicals, each in Oracle and PostgreSQL, plus the viva questions.
-- **Java:** the 10 practical assignments (134 questions), with programs, notes and theory answers.
+- **Java:** the 10 practical assignments (134 questions), with programs, notes and theory answers, plus the viva questions.
 
 It is plain HTML, CSS and JavaScript, with no framework and no npm packages.
 
@@ -25,7 +25,8 @@ mitwpu-mca28/
 ├── JAVA/lca/
 │   ├── MIT WPU Java Programming Practical Assignments.pages   ← the original document
 │   ├── assignments/A01.md … A10.md                           ← what the site reads (edit these)
-│   └── images/                                               ← figures used in the questions
+│   ├── images/                                               ← figures used in the questions
+│   └── viva_ques/viva_questions.md                           ← Java viva questions
 └── site/
     ├── build.js                  ← reads everything above, writes public/data.js and public/java/
     └── public/                   ← the website Vercel serves
@@ -68,9 +69,11 @@ Tables (| a | b |) and figures (![Figure](../images/A09_Q04.png)) are allowed to
   - For a program split into files, put `#### path/File.java` right above each block; that path is shown as the file name.
   - Otherwise the file name comes from `public class X` (`X.java`).
 
+**Java viva.** `JAVA/lca/viva_ques/viva_questions.md` uses the same format as the ADBMS viva file: `## N. Section`, then `**N. Question?**` with the answer below it (or on the same line). In "Questions on Each Program", each group is headed `### A3 Q12 — Title`; join several programs with ` · ` (`### A1 Q13 · A2 Q7 — Palindrome number`). Those questions are also shown on each program's page. In section notes and answers, `A3 Q12` becomes a link to that question and `A3` a link to the assignment. The build stops if one of them names a question that doesn't exist.
+
 ## Update content
 
-1. Edit a `.sql` file, `ADBMS/lca/questions.json`, `viva_questions.md` or a `JAVA/lca/assignments/A*.md` file.
+1. Edit a `.sql` file, `ADBMS/lca/questions.json`, either `viva_questions.md`, or a `JAVA/lca/assignments/A*.md` file.
 2. Run `node site/build.js`, or just push: Vercel runs it on every deploy.
 
 ## Preview locally
@@ -100,5 +103,6 @@ The Vercel project builds from the **repository root**: `vercel.json` sits there
   - `#/java` lists all 134 questions grouped by assignment, with search (also inside the code).
   - `#/java/3` shows only assignment 3.
   - `#/java/3/12` shows one question, and `#/java/5/p1` shows Assignment 5, Package Q1.
+  - `#/java/viva` is the Java viva revision page, with the same search, section filter, "Show all answers" and "Random question".
 
 Press `/` on any page to jump to the search box.

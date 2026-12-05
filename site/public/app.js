@@ -6,6 +6,7 @@
 //   #/prac        ADBMS practicals     #/p/3  one practical
 //   #/viva        ADBMS viva revision
 //   #/java        Java assignments     #/java/3  only assignment 3   #/java/3/12  one question
+//   #/java/viva   Java viva revision
 
 const { topics, questions, practicals, viva } = window.LCA;
 const JAVA = window.JAVA;
@@ -50,8 +51,8 @@ const state = {
   lca: { query: '', topic: 'all', scroll: 0 },
   prac: { query: '', topic: 'all', scroll: 0 },
   java: { query: '', a: 'all', scroll: 0 },
-  vivaQuery: '',
-  vivaSection: 'all',
+  viva: { query: '', section: 'all' }, //  ADBMS viva page
+  jviva: { query: '', section: 'all' }, // Java viva page
   showAll: false,
 };
 
@@ -64,7 +65,9 @@ Object.values(SETS).forEach((set) =>
 );
 
 // All viva questions in page order, each knowing its section.
-const vivaItems = viva.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
+const withSection = (sections) => sections.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
+const vivaItems = withSection(viva);
+const javaVivaItems = withSection(JAVA.viva);
 
 // Java: assignment by number, and search text built from the question HTML on first use.
 const javaAssignment = Object.fromEntries(JAVA.assignments.map((a) => [a.n, a]));
@@ -207,6 +210,15 @@ function adbmsTabs(current) {
   </nav>`;
 }
 
+// Assignments · Viva tabs at the top of the Java list and the Java viva page.
+function javaTabs(current) {
+  const tab = (id, href, label) =>
+    `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav class="subtabs" aria-label="Java">
+    ${tab('list', javaListHref(), 'Assignments')}${tab('viva', '#/java/viva', 'Viva')}
+  </nav>`;
+}
+
 // ---------- page: home ----------
 
 function showHome() {
@@ -231,9 +243,10 @@ function showHome() {
 
       <section class="subject">
         <h2><a href="#/java">Java <span aria-hidden="true">→</span></a></h2>
-        <p>Practical assignments 1–10: ${JAVA.questions.length} questions with complete programs, notes and theory answers.</p>
+        <p>Practical assignments 1–10: ${JAVA.questions.length} questions with complete programs, notes and theory answers, plus viva revision.</p>
         <div class="subject-links">
           ${JAVA.assignments.map((a) => `<a class="chip" href="#/java/${a.n}" title="${esc(a.topic)}">A${a.n}</a>`).join('')}
+          <a class="chip" href="#/java/viva">Viva <span>${javaVivaItems.length}</span></a>
         </div>
       </section>
     </div>`;
@@ -410,19 +423,42 @@ function showDetail(key, n, dbFromUrl) {
   window.scrollTo(0, 0);
 }
 
-// ---------- page: viva revision ----------
+// ---------- page: viva revision (ADBMS and Java) ----------
 
-function showViva() {
-  app.dataset.page = 'viva';
-  document.title = 'Viva revision | ADBMS LCA';
+const VIVA = {
+  viva: {
+    sections: viva,
+    items: vivaItems,
+    tabs: () => adbmsTabs('viva'),
+    docTitle: 'Viva revision | ADBMS LCA',
+    heading: 'Viva revision',
+    placeholder: 'Search: mutating, %ROWTYPE, histogram, IN OUT…',
+    groupHref: (it) => `#/q/${it.n}`, //           "Q7 — ..." -> program Q7
+  },
+  jviva: {
+    sections: JAVA.viva,
+    items: javaVivaItems,
+    tabs: () => javaTabs('viva'),
+    docTitle: 'Viva revision | Java',
+    heading: 'Java viva revision',
+    placeholder: 'Search: JVM, super, checked, synchronized, HashMap…',
+    groupHref: (it) => `#/java/${it.refs[0]}`, //  "A3 Q12 — ..." -> #/java/3/12
+  },
+};
 
-  // Questions on each program (section 12) are grouped under "Q1 — ..." headings.
+function showViva(key) {
+  const v = VIVA[key];
+  const st = state[key];
+  app.dataset.page = key;
+  document.title = v.docTitle;
+
+  // "Questions on each program" are grouped under headings such as "Q1 — ..." or "A3 Q12 — ...".
   function section(s) {
     const groups = [];
     s.items.forEach((it) => {
       const last = groups[groups.length - 1];
       if (last && last.label === it.group) last.items.push(it);
-      else groups.push({ label: it.group, n: it.n, items: [it] });
+      else groups.push({ label: it.group, items: [it] });
     });
     return `
       <section class="vsec">
@@ -430,40 +466,40 @@ function showViva() {
         ${s.note ? `<p class="note">${s.note}</p>` : ''}
         ${groups.map((g) => `
           <div class="vgroup">
-            ${g.label ? `<h3><a href="#/q/${g.n}">${esc(g.label)}</a></h3>` : ''}
+            ${g.label ? `<h3><a href="${v.groupHref(g.items[0])}">${esc(g.label)}</a></h3>` : ''}
             ${g.items.map(vivaCard).join('')}
           </div>`).join('')}
       </section>`;
   }
 
   app.innerHTML = `
-    ${adbmsTabs('viva')}
-    <h1>Viva revision</h1>
-    <p class="lead">${vivaItems.length} questions with short answers. Tap a question to see its answer.</p>
+    ${v.tabs()}
+    <h1>${v.heading}</h1>
+    <p class="lead">${v.items.length} questions with short answers. Tap a question to see its answer.</p>
 
-    <input id="search" class="search" type="search" autocomplete="off" value="${esc(state.vivaQuery)}"
-      placeholder="Search: mutating, %ROWTYPE, histogram, IN OUT…" aria-label="Search viva questions">
+    <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
+      placeholder="${esc(v.placeholder)}" aria-label="Search viva questions">
 
     <div class="tools">
       <select id="section" aria-label="Section">
         <option value="all">All sections</option>
-        ${viva.map((s) => `<option value="${s.id}">${s.id}. ${esc(s.title)} (${s.items.length})</option>`).join('')}
+        ${v.sections.map((s) => `<option value="${s.id}">${s.id}. ${esc(s.title)} (${s.items.length})</option>`).join('')}
       </select>
       <label class="check"><input type="checkbox" id="showall"${state.showAll ? ' checked' : ''}> Show all answers</label>
       <button id="random" class="btn">Random question</button>
     </div>
 
-    <div id="vlist">${viva.map(section).join('')}</div>
+    <div id="vlist">${v.sections.map(section).join('')}</div>
     <p class="empty" hidden>No viva question matches your search.</p>`;
 
-  const cards = [...app.querySelectorAll('#vlist details')]; // same order as vivaItems
+  const cards = [...app.querySelectorAll('#vlist details')]; // same order as v.items
 
   function filterViva() {
-    const w = words(state.vivaQuery);
+    const w = words(st.query);
     let shown = 0;
     cards.forEach((card, i) => {
-      const it = vivaItems[i];
-      const ok = (state.vivaSection === 'all' || it.sec === state.vivaSection) && w.every((x) => it.text.includes(x));
+      const it = v.items[i];
+      const ok = (st.section === 'all' || it.sec === st.section) && w.every((x) => it.text.includes(x));
       card.hidden = !ok;
       if (ok) shown++;
     });
@@ -473,14 +509,14 @@ function showViva() {
 
   const search = document.getElementById('search');
   search.addEventListener('input', () => {
-    state.vivaQuery = search.value;
+    st.query = search.value;
     filterViva();
   });
 
   const select = document.getElementById('section');
-  select.value = state.vivaSection;
+  select.value = st.section;
   select.addEventListener('change', () => {
-    state.vivaSection = select.value;
+    st.section = select.value;
     filterViva();
     window.scrollTo(0, 0);
   });
@@ -523,9 +559,11 @@ function showJavaList() {
     `<button class="chip" data-a="${id}" aria-pressed="${st.a === String(id)}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)} <span>${n}</span></button>`;
 
   app.innerHTML = `
+    ${javaTabs('list')}
     <h1>Java practical assignments</h1>
     <p class="lead">${JAVA.questions.length} questions from ${JAVA.assignments.length} assignments, each with a complete program
-      (or a theory answer with an example program). Programs compile with any current JDK.</p>
+      (or a theory answer with an example program). All programs compile with JDK 25; the applet programs need JDK 25 or older.
+      Preparing for the viva? <a href="#/java/viva">Revise ${javaVivaItems.length} viva questions →</a></p>
 
     <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
       placeholder="Search: palindrome, Scanner, RandomAccessFile, synchronized…" aria-label="Search Java questions">
@@ -601,6 +639,7 @@ function showJavaDetail(i) {
   const a = javaAssignment[q.a];
   const short = (x) => `A${x.a} ${x.label}`;
   const link = (x) => `#/java/${javaKey(x)}`;
+  const related = javaVivaItems.filter((it) => it.refs.includes(javaKey(q)));
 
   app.dataset.page = 'jquestion';
   document.title = `${short(q)} | Java`;
@@ -625,6 +664,13 @@ function showJavaDetail(i) {
 
     <div class="jbody">${q.body}</div>
 
+    ${related.length ? `
+      <section class="related">
+        <h2>Viva questions on this ${q.theory ? 'topic' : 'program'}</h2>
+        ${related.map(vivaCard).join('')}
+        <p class="more"><a href="#/java/viva">All Java viva questions →</a></p>
+      </section>` : ''}
+
     <nav class="pager">
       ${prev ? `<a href="${link(prev)}"><small>‹ Previous</small>${esc(short(prev))}</a>` : '<span></span>'}
       ${next ? `<a class="next" href="${link(next)}"><small>Next ›</small>${esc(short(next))}</a>` : '<span></span>'}
@@ -646,7 +692,10 @@ function route() {
   const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
   let nav = 'adbms';
   if (page === 'viva') {
-    showViva();
+    showViva('viva');
+  } else if (page === 'java' && a === 'viva') {
+    nav = 'java';
+    showViva('jviva');
   } else if (page === 'java') {
     nav = 'java';
     const i = JAVA.questions.findIndex((q) => String(q.a) === a && q.id === (b || '').toLowerCase());
