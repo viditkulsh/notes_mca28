@@ -4,19 +4,22 @@
 
 Unofficial, student-maintained notes for the MCA (2026–28 batch) at MIT World Peace University.
 
+Lab programs for revision (ADBMS LCA programs, practicals and viva questions, and the Java practical assignments) are also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**, built from this repository ([site/](site/)).
+
 These are **not** official course materials — they're personal notes, practice programs, and important questions collected by students while going through the course. Use them as a supplement to your own study, and expect the occasional mistake.
 
 ## What's inside
 
 | Folder | Subject | Contents |
 | --- | --- | --- |
-| [ADBMS/](ADBMS/) | Advanced DBMS | [Question bank](ADBMS/Question_Bank.md) (unit-wise and by lecture date) with [answers](ADBMS/Question_Bank_Ans.md), [important links](ADBMS/Important_Links.md) and exam dates, syllabus PDFs, lecture [slides](ADBMS/Slides/), SQL lab practicals (stored procedures, triggers, indexing) in [prac_adbms/](ADBMS/prac_adbms/), the LCA lab-test solution in [lca/](ADBMS/lca/), and theory SQL in [theo_adbms/](ADBMS/theo_adbms/) |
+| [ADBMS/](ADBMS/) | Advanced DBMS | [Question bank](ADBMS/Question_Bank.md) (unit-wise and by lecture date) with [answers](ADBMS/Question_Bank_Ans.md), [important links](ADBMS/Important_Links.md) and exam dates, syllabus PDFs, lecture [slides](ADBMS/Slides/), SQL lab practicals (stored procedures, triggers, indexing) in [prac_adbms/](ADBMS/prac_adbms/), the LCA lab-test solutions and viva questions in [lca/](ADBMS/lca/), and theory SQL in [theo_adbms/](ADBMS/theo_adbms/) |
 | [DCN/](DCN/) | Data Communication & Networking | Unit-wise [question bank](DCN/Question_Bank.md) with [answers](DCN/Question_Bank_Ans.md), the exam [syllabus](DCN/Syllabus.md), and the Module 1–2 lecture [slides](DCN/Slides/) |
-| [JAVA/](JAVA/) | Java | [Question bank](JAVA/Question_Bank.md) with [answers](JAVA/Question_Bank_Ans.md), theory [notes](JAVA/src/theory/notes.md), and source under `src/` — `theory/` for concept demos (arrays, loops, utilities) and `practical/` for lab programs, one folder per lab |
+| [JAVA/](JAVA/) | Java | [Question bank](JAVA/Question_Bank.md) with [answers](JAVA/Question_Bank_Ans.md), theory [notes](JAVA/src/theory/notes.md), the practical assignments 1–10 with programs in [lca/assignments/](JAVA/lca/assignments/), and source under `src/` — `theory/` for concept demos (arrays, loops, utilities) and `practical/` for lab programs, one folder per lab |
 | [Python/](Python/) | Python | [Question bank](Python/Question_Bank.md) with [answers](Python/Question_Bank_Ans.md), the mid-term [paper pattern](Python/Paper_pattern.pdf), unit-wise lecture [slides](Python/Slides/), and programs covering data types, strings, lists, dictionaries, conditionals, and functions |
 | [Research_Methodology/](Research_Methodology/) | Research Methodology | [Reference links](Research_Methodology/Important_Links.md), lecture [slides](Research_Methodology/Slides/), and [reading material](Research_Methodology/Reference/) on paper structure and the research gap framework |
 | [peace/](peace/) | Peace Studies | [Submission links and deadlines](peace/dates.md) for CCA assignments, plus the CCA brief and study material PDFs |
 | [Exams/](Exams/) | — | Mid-term [syllabus, dates and timetable](Exams/MidTerm/Syllabus_MidTerm.md) |
+| [site/](site/) | — | Code for the [fugdi.vercel.app](https://fugdi.vercel.app) revision website (see its [README](site/README.md)) |
 
 The overall course structure is in [Stampped copy MCA 2026-28 Syllabus and structure.pdf](Stampped%20copy%20MCA%202026-28%20Syllabus%20and%20structure.pdf) at the repository root.
 
@@ -29,7 +32,7 @@ mitwpu-mca28/
 │   ├── Question_Bank_Ans.md   # structured answers to the question bank
 │   ├── Important_Links.md     # shared sheets, drive folders and exam dates
 │   ├── Slides/                # lecture slides
-│   ├── lca/                   # LCA lab-test solutions
+│   ├── lca/                   # LCA lab-test solutions, questions.json, viva questions
 │   ├── prac_adbms/            # SQL labs (q1–q7.sql, trigger.sql) + local Supabase setup
 │   │   └── prac_notes.md      # how to start the local DB and run the .sql files
 │   └── theo_adbms/            # SQL written during theory lectures
@@ -43,6 +46,7 @@ mitwpu-mca28/
 ├── JAVA/
 │   ├── Question_Bank.md       # Unit 1 question bank (theory, MCQs, practicals)
 │   ├── Question_Bank_Ans.md   # structured answers to the question bank
+│   ├── lca/                   # practical assignments 1–10: original .pages + A01–A10.md (used by the website)
 │   └── src/
 │       ├── theory/            # concept demos and notes.md
 │       └── practical/         # lab1/–lab3/ (one q<n>.java per question) + dated lab files
@@ -57,7 +61,9 @@ mitwpu-mca28/
 │   ├── Important_Links.md     # reference links
 │   ├── Slides/                # Unit 1–2 lecture slides
 │   └── Reference/             # books, a sample review paper, research gap workbook
-└── peace/                     # CCA submission dates, brief and study material
+├── peace/                     # CCA submission dates, brief and study material
+├── site/                      # fugdi.vercel.app: build.js + public/ (HTML, CSS, JS)
+└── vercel.json                # Vercel build settings for the website
 ```
 
 Compiled Java output (`JAVA/bin/`) and the local Supabase state (`ADBMS/prac_adbms/supabase/`) are gitignored — you generate those locally.

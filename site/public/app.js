@@ -1,18 +1,21 @@
-// ADBMS LCA website: plain JavaScript, no framework.
+// MCA Labs website: plain JavaScript, no framework.
 // All content comes from data.js, which build.js generates.
 // Pages (hash routes):
-//   #/      LCA programs   #/q/7  one program   #/q/7/postgres
-//   #/prac  practicals     #/p/3  one practical
-//   #/viva  viva revision
+//   #/            pick a subject
+//   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
+//   #/prac        ADBMS practicals     #/p/3  one practical
+//   #/viva        ADBMS viva revision
+//   #/java        Java assignments     #/java/3  only assignment 3   #/java/3/12  one question
 
 const { topics, questions, practicals, viva } = window.LCA;
+const JAVA = window.JAVA;
 const app = document.getElementById('app');
 
 // The LCA programs and the practicals share the same list and detail pages.
 const SETS = {
   lca: {
     items: questions,
-    list: '', //                          #/
+    list: 'adbms', //                     #/adbms
     detail: 'q', //                       #/q/7
     prefix: 'Q', //                       Q7 in the list
     long: 'Q', //                         Q7 above the title
@@ -37,7 +40,7 @@ const SETS = {
     docTitle: 'ADBMS Practicals',
     heading: 'Practicals',
     lead: () => `${practicals.length} lab practicals, each with Oracle (PL/SQL) and PostgreSQL code.
-      The ${questions.length} exam programs are under <a href="#/">LCA programs →</a>`,
+      The ${questions.length} exam programs are under <a href="#/adbms">LCA programs →</a>`,
     placeholder: 'Search: trigger, split_part, EXPLAIN, staff, P5…',
   },
 };
@@ -46,6 +49,7 @@ const SETS = {
 const state = {
   lca: { query: '', topic: 'all', scroll: 0 },
   prac: { query: '', topic: 'all', scroll: 0 },
+  java: { query: '', a: 'all', scroll: 0 },
   vivaQuery: '',
   vivaSection: 'all',
   showAll: false,
@@ -61,6 +65,31 @@ Object.values(SETS).forEach((set) =>
 
 // All viva questions in page order, each knowing its section.
 const vivaItems = viva.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
+
+// Java: assignment by number, and search text built from the question HTML on first use.
+const javaAssignment = Object.fromEntries(JAVA.assignments.map((a) => [a.n, a]));
+let javaIndexed = false;
+function indexJava() {
+  if (javaIndexed) return;
+  const div = document.createElement('div');
+  const text = (html) => {
+    div.innerHTML = html.replace(/<br>/g, '\n'); // keep line breaks as spaces
+    return div.textContent.replace(/\s+/g, ' ').trim();
+  };
+  JAVA.questions.forEach((q) => {
+    const question = text(q.question);
+    // List summary: the question's paragraphs only (no pattern, table or figure).
+    div.innerHTML = q.question.replace(/<br>/g, '\n');
+    q.summary = [...div.querySelectorAll('p')].map((p) => p.textContent).join(' ').replace(/\s+/g, ' ').trim();
+    div.innerHTML = q.body;
+    const code = [...div.querySelectorAll('pre code')].map((el) => el.textContent).join(' ');
+    div.querySelectorAll('pre').forEach((el) => el.remove());
+    const a = javaAssignment[q.a];
+    q.meta = `a${q.a} ${q.label} ${a.topic} ${question} ${text(div.innerHTML)}`.toLowerCase();
+    q.searchText = `${q.meta} ${code}`.toLowerCase();
+  });
+  javaIndexed = true;
+}
 
 // ---------- helpers ----------
 
@@ -80,8 +109,8 @@ function saveDb(db) {
   try { localStorage.setItem('lca-db', db); } catch (e) { /* ignore */ }
 }
 
-// Small SQL highlighter: comments, strings, keywords, numbers.
-const KEYWORDS = (
+// Small highlighters: comments, strings, keywords, numbers.
+const SQL_KEYWORDS = (
   'select from where and or not null is in out as on into values insert update delete set create replace ' +
   'table index trigger procedure function returns return begin end declare exception when then else elsif ' +
   'if case loop for each row before after of while exit open fetch close cursor commit rollback raise ' +
@@ -91,18 +120,34 @@ const KEYWORDS = (
   'rowcount isopen found limit cascade void record serial truncate diagnostics'
 ).split(' ');
 
-const TOKEN = new RegExp(
-  "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)" + // 1 comment
-  "|('(?:[^']|'')*')" + //               2 string
-  '|\\b(' + KEYWORDS.join('|') + ')\\b' + // 3 keyword
-  '|\\b(\\d+(?:\\.\\d+)?)\\b', //        4 number
-  'gi'
-);
+const JAVA_KEYWORDS = (
+  'abstract assert boolean break byte case catch char class const continue default do double else enum ' +
+  'extends final finally float for if implements import instanceof int interface long native new null ' +
+  'package private protected public return short static super switch synchronized this throw throws ' +
+  'transient try void volatile while true false var'
+).split(' ');
 
-function highlight(code) {
+const TOKENS = {
+  sql: new RegExp(
+    "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)" + // 1 comment
+    "|('(?:[^']|'')*')" + //               2 string
+    '|\\b(' + SQL_KEYWORDS.join('|') + ')\\b' + // 3 keyword
+    '|\\b(\\d+(?:\\.\\d+)?)\\b', //        4 number
+    'gi'
+  ),
+  java: new RegExp(
+    '(//[^\\n]*|/\\*[\\s\\S]*?\\*/)' + //                            1 comment
+    '|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)+\')' + //   2 string / char
+    '|(\\b(?:' + JAVA_KEYWORDS.join('|') + ')\\b|@\\w+)' + //        3 keyword or @annotation
+    '|\\b(\\d+(?:\\.\\d+)?[LlFfDd]?)\\b', //                         4 number
+    'g'
+  ),
+};
+
+function highlight(code, lang = 'sql') {
   let html = '';
   let last = 0;
-  for (const m of code.matchAll(TOKEN)) {
+  for (const m of code.matchAll(TOKENS[lang])) {
     const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : 'n';
     html += esc(code.slice(last, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
     last = m.index + m[0].length;
@@ -110,12 +155,89 @@ function highlight(code) {
   return html + esc(code.slice(last));
 }
 
-function highlightAnswers() {
-  app.querySelectorAll('.answer code.sql').forEach((el) => (el.innerHTML = highlight(el.textContent)));
+// Highlights the code blocks that came as HTML (viva answers, Java pages).
+function highlightBlocks() {
+  app.querySelectorAll('.answer code.sql').forEach((el) => (el.innerHTML = highlight(el.textContent, 'sql')));
+  app.querySelectorAll('code.java').forEach((el) => (el.innerHTML = highlight(el.textContent, 'java')));
 }
+
+async function copyCode(btn, text, codeEl) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied ✓';
+  } catch (e) {
+    // Clipboard blocked: select the code so the user can press Ctrl+C.
+    const range = document.createRange();
+    range.selectNodeContents(codeEl);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    btn.textContent = 'Press Ctrl+C';
+  }
+  setTimeout(() => (btn.textContent = 'Copy'), 1500);
+}
+
+function downloadText(fileName, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain' }));
+  a.download = fileName.split('/').pop(); // "orderpack/Order.java" -> Order.java
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Copy / Download on the Java code cards (they come from data.js as HTML).
+app.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-copy], [data-download]');
+  const card = btn && btn.closest('.code-card[data-file]');
+  if (!card) return;
+  const codeEl = card.querySelector('code');
+  if (btn.hasAttribute('data-copy')) copyCode(btn, codeEl.textContent, codeEl);
+  else downloadText(card.dataset.file, codeEl.textContent);
+});
 
 function vivaCard(it) {
   return `<details class="qa"${state.showAll ? ' open' : ''}><summary>${it.q}</summary><div class="answer">${it.a}</div></details>`;
+}
+
+// LCA · Practicals · Viva tabs at the top of the ADBMS pages.
+function adbmsTabs(current) {
+  const tab = (id, href, label) =>
+    `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav class="subtabs" aria-label="ADBMS">
+    ${tab('lca', '#/adbms', 'LCA programs')}${tab('prac', '#/prac', 'Practicals')}${tab('viva', '#/viva', 'Viva')}
+  </nav>`;
+}
+
+// ---------- page: home ----------
+
+function showHome() {
+  app.dataset.page = 'home';
+  document.title = 'MCA Labs: ADBMS and Java';
+  const vivaCount = vivaItems.length;
+
+  app.innerHTML = `
+    <h1>MCA lab programs</h1>
+    <p class="lead">Student-prepared programs, notes and viva answers for the MCA 2026–28 labs. Pick a subject.</p>
+
+    <div class="subjects">
+      <section class="subject">
+        <h2><a href="#/adbms">ADBMS <span aria-hidden="true">→</span></a></h2>
+        <p>LCA exam programs and lab practicals, each in Oracle PL/SQL and PostgreSQL, plus viva revision.</p>
+        <div class="subject-links">
+          <a class="chip" href="#/adbms">LCA programs <span>${questions.length}</span></a>
+          <a class="chip" href="#/prac">Practicals <span>${practicals.length}</span></a>
+          <a class="chip" href="#/viva">Viva <span>${vivaCount}</span></a>
+        </div>
+      </section>
+
+      <section class="subject">
+        <h2><a href="#/java">Java <span aria-hidden="true">→</span></a></h2>
+        <p>Practical assignments 1–10: ${JAVA.questions.length} questions with complete programs, notes and theory answers.</p>
+        <div class="subject-links">
+          ${JAVA.assignments.map((a) => `<a class="chip" href="#/java/${a.n}" title="${esc(a.topic)}">A${a.n}</a>`).join('')}
+        </div>
+      </section>
+    </div>`;
+  window.scrollTo(0, 0);
 }
 
 // ---------- page: list of programs (LCA or practicals) ----------
@@ -132,6 +254,7 @@ function showList(key) {
     `<button class="chip" data-topic="${id}" aria-pressed="${st.topic === id}">${esc(label)} <span>${n}</span></button>`;
 
   app.innerHTML = `
+    ${adbmsTabs(key)}
     <h1>${set.heading}</h1>
     <p class="lead">${set.lead()}</p>
 
@@ -279,31 +402,11 @@ function showDetail(key, n, dbFromUrl) {
   );
 
   const copyBtn = document.getElementById('copy');
-  copyBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(q[db]);
-      copyBtn.textContent = 'Copied ✓';
-    } catch (e) {
-      // Clipboard blocked: select the code so the user can press Ctrl+C.
-      const range = document.createRange();
-      range.selectNodeContents(document.getElementById('code'));
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      copyBtn.textContent = 'Press Ctrl+C';
-    }
-    setTimeout(() => (copyBtn.textContent = 'Copy'), 1500);
-  });
-
-  document.getElementById('download').addEventListener('click', () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([q[db] + '\n'], { type: 'text/plain' }));
-    a.download = q[db + 'File'];
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+  copyBtn.addEventListener('click', () => copyCode(copyBtn, q[db], document.getElementById('code')));
+  document.getElementById('download').addEventListener('click', () => downloadText(q[db + 'File'], q[db]));
 
   showCode();
-  highlightAnswers();
+  highlightBlocks();
   window.scrollTo(0, 0);
 }
 
@@ -334,6 +437,7 @@ function showViva() {
   }
 
   app.innerHTML = `
+    ${adbmsTabs('viva')}
     <h1>Viva revision</h1>
     <p class="lead">${vivaItems.length} questions with short answers. Tap a question to see its answer.</p>
 
@@ -397,8 +501,136 @@ function showViva() {
     card.classList.add('flash');
   });
 
-  highlightAnswers();
+  highlightBlocks();
   filterViva();
+  window.scrollTo(0, 0);
+}
+
+// ---------- page: Java assignments ----------
+
+const javaKey = (q) => `${q.a}/${q.id}`; // also the URL: #/java/3/12
+const javaListHref = () => (state.java.a === 'all' ? '#/java' : `#/java/${state.java.a}`);
+
+function showJavaList() {
+  indexJava();
+  const st = state.java;
+  app.dataset.page = 'java';
+  document.title = 'Java Practical Assignments';
+
+  const count = (n) => JAVA.questions.filter((q) => q.a === n).length;
+  // Short chips (A1 … A10); the topic shows on hover and in each group heading.
+  const chip = (id, label, n, title = '') =>
+    `<button class="chip" data-a="${id}" aria-pressed="${st.a === String(id)}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)} <span>${n}</span></button>`;
+
+  app.innerHTML = `
+    <h1>Java practical assignments</h1>
+    <p class="lead">${JAVA.questions.length} questions from ${JAVA.assignments.length} assignments, each with a complete program
+      (or a theory answer with an example program). Programs compile with any current JDK.</p>
+
+    <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
+      placeholder="Search: palindrome, Scanner, RandomAccessFile, synchronized…" aria-label="Search Java questions">
+
+    <div class="chips">
+      ${chip('all', 'All', JAVA.questions.length)}
+      ${JAVA.assignments.map((a) => chip(a.n, `A${a.n}`, count(a.n), `Assignment ${a.n}: ${a.topic}`)).join('')}
+    </div>
+
+    ${JAVA.assignments.map((a) => `
+      <section class="agroup" data-a="${a.n}">
+        <h2>Assignment ${a.n} <span>· ${esc(a.topic)}</span></h2>
+        <p class="adates">${esc(a.dates)}</p>
+        ${a.note ? `<p class="anote">${a.note}</p>` : ''}
+        <ol class="qlist jlist">
+          ${JAVA.questions.filter((q) => q.a === a.n).map((q) => `
+            <li data-key="${javaKey(q)}">
+              <a href="#/java/${javaKey(q)}">
+                <span class="qn">${esc(q.label.replace('Interface ', 'Int ').replace('Package ', 'Pkg ').replace(' (', '('))}</span>
+                <span class="qmain"><span class="qtext">${esc(q.summary)}</span></span>
+                ${q.theory ? '<span class="tag">Theory</span>' : ''}
+                <span class="incode" hidden>found in code</span>
+              </a>
+            </li>`).join('')}
+        </ol>
+      </section>`).join('')}
+    <p class="empty" hidden>No question matches your search.</p>`;
+
+  const search = document.getElementById('search');
+  search.addEventListener('input', () => {
+    st.query = search.value;
+    filterJava();
+  });
+  search.addEventListener('keydown', (e) => {
+    const visible = app.querySelectorAll('.jlist li:not([hidden]) a');
+    if (e.key === 'Enter' && visible.length === 1) visible[0].click();
+  });
+
+  app.querySelectorAll('.chip').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      st.a = btn.dataset.a;
+      app.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', b === btn));
+      history.replaceState(null, '', javaListHref()); // shareable, no re-render
+      filterJava();
+      window.scrollTo(0, 0);
+    })
+  );
+
+  filterJava();
+  window.scrollTo(0, st.scroll);
+}
+
+function filterJava() {
+  const st = state.java;
+  const w = words(st.query);
+  let shown = 0;
+  JAVA.questions.forEach((q) => {
+    const li = app.querySelector(`li[data-key="${javaKey(q)}"]`);
+    const match = w.every((x) => q.searchText.includes(x));
+    const show = match && (st.a === 'all' || String(q.a) === st.a);
+    li.hidden = !show;
+    li.querySelector('.incode').hidden = !(match && !w.every((x) => q.meta.includes(x)));
+    if (show) shown++;
+  });
+  app.querySelectorAll('.agroup').forEach((g) => (g.hidden = !g.querySelector('li:not([hidden])')));
+  app.querySelector('.empty').hidden = shown > 0;
+}
+
+function showJavaDetail(i) {
+  const q = JAVA.questions[i];
+  const prev = JAVA.questions[i - 1];
+  const next = JAVA.questions[i + 1];
+  const a = javaAssignment[q.a];
+  const short = (x) => `A${x.a} ${x.label}`;
+  const link = (x) => `#/java/${javaKey(x)}`;
+
+  app.dataset.page = 'jquestion';
+  document.title = `${short(q)} | Java`;
+
+  app.innerHTML = `
+    <div class="crumbs">
+      <a href="${javaListHref()}">← All Java questions</a>
+      <span>
+        ${prev ? `<a href="${link(prev)}">‹ ${esc(short(prev))}</a>` : ''}
+        ${next ? `<a href="${link(next)}">${esc(short(next))} ›</a>` : ''}
+      </span>
+    </div>
+
+    <p class="eyebrow">Assignment ${q.a} · ${esc(a.topic)}</p>
+    <h1>${esc(q.label)}</h1>
+    <p class="lead">${esc(a.dates)}</p>
+
+    <section class="box jquestion">
+      <h2>Question</h2>
+      ${q.question}
+    </section>
+
+    <div class="jbody">${q.body}</div>
+
+    <nav class="pager">
+      ${prev ? `<a href="${link(prev)}"><small>‹ Previous</small>${esc(short(prev))}</a>` : '<span></span>'}
+      ${next ? `<a class="next" href="${link(next)}"><small>Next ›</small>${esc(short(next))}</a>` : '<span></span>'}
+    </nav>`;
+
+  highlightBlocks();
   window.scrollTo(0, 0);
 }
 
@@ -406,23 +638,36 @@ function showViva() {
 
 function route() {
   const [page, a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY; // leaving a list
+  // Leaving a list: remember where it was scrolled to.
+  if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY;
+  if (app.dataset.page === 'java') state.java.scroll = window.scrollY;
 
   // "q" -> lca, "p" -> prac; an unknown number falls back to that set's list.
   const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
-  let current;
+  let nav = 'adbms';
   if (page === 'viva') {
     showViva();
-    current = 'viva';
+  } else if (page === 'java') {
+    nav = 'java';
+    const i = JAVA.questions.findIndex((q) => String(q.a) === a && q.id === (b || '').toLowerCase());
+    if (i >= 0) {
+      showJavaDetail(i);
+    } else {
+      const known = JAVA.assignments.some((x) => String(x.n) === a);
+      if (state.java.a !== (known ? a : 'all')) state.java.scroll = 0;
+      state.java.a = known ? a : 'all';
+      showJavaList();
+    }
   } else if (key && page === SETS[key].detail && SETS[key].items.some((q) => q.n === Number(a))) {
     showDetail(key, Number(a), b);
-    current = key;
+  } else if (key) {
+    showList(key);
   } else {
-    current = key || 'lca';
-    showList(current);
+    showHome();
+    nav = '';
   }
 
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === current));
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === nav));
 }
 
 // Press "/" to jump to the search box.

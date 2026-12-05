@@ -1,4 +1,4 @@
-/* ADBMS LCA: one small stylesheet, light + dark */
+/* MCA Labs (ADBMS + Java): one small stylesheet, light + dark */
 
 :root {
   color-scheme: light dark;
@@ -221,7 +221,72 @@ th { background: var(--soft); }
   .answer { padding-right: 12px; }
 }
 
+/* home: subject cards */
+.subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 8px; }
+.subject { border: 1px solid var(--line); border-radius: 12px; padding: 4px 18px 16px; }
+.subject h2 { font-size: 1.3rem; margin: 14px 0 4px; }
+.subject h2 a { color: var(--fg); }
+.subject p { color: var(--muted); margin: 0 0 14px; font-size: 0.95rem; }
+.subject-links { display: flex; flex-wrap: wrap; gap: 8px; }
+a.chip { color: var(--fg); text-decoration: none; }
+
+/* ADBMS sub-tabs: LCA · Practicals · Viva */
+.subtabs { display: flex; gap: 4px; background: var(--soft); padding: 3px; border-radius: 9px; width: fit-content; max-width: 100%; margin: -8px 0 22px; }
+.subtabs a { color: var(--muted); padding: 5px 14px; border-radius: 7px; font-size: 0.9rem; white-space: nowrap; }
+.subtabs a:hover { color: var(--fg); text-decoration: none; }
+.subtabs a[aria-current="page"] { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+
+/* Java list: one group per assignment */
+.agroup h2 { margin-top: 32px; margin-bottom: 2px; }
+.agroup h2 span { color: var(--muted); font-weight: 500; }
+.adates, .anote { color: var(--muted); font-size: 0.85rem; margin: 0 0 8px; }
+.anote { font-style: italic; }
+.jlist .qn { width: 56px; }
+.qtext {
+  font-size: 0.93rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Java question page */
+.jquestion p { margin: 6px 0 12px; }
+.jquestion pre, .jbody pre:not(.code) { padding: 10px 14px; border-radius: 8px; margin: 10px 0; }
+.jbody h2 { margin: 30px 0 10px; }
+.jbody h3 { margin: 20px 0 8px; }
+.jbody p { margin: 10px 0; }
+.jbody ul { margin: 10px 0; padding-left: 22px; }
+.jbody li { margin: 4px 0; }
+.jbody .code-card { margin-top: 12px; }
+.code-card .code-bar .filename { padding: 0 6px; background: none; font-size: 0.82rem; word-break: break-all; }
+.callout {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.92rem;
+}
+figure { margin: 12px 0; }
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff; /* figures are drawn on white; keep them readable in dark mode */
+}
+
+@media (max-width: 600px) {
+  .jlist .qmain { flex-basis: calc(100% - 70px); }
+  .jlist .tag, .jlist .incode { margin-left: 66px; }
+  .jlist .tag + .incode { margin-left: 0; }
+}
+
 @media (max-width: 380px) {
   .top nav { gap: 2px; }
-  .top nav a { padding: 6px 8px; } /* brand + three links fit on a 320px phone */
+  .top nav a { padding: 6px 8px; }
+  .subtabs a { padding: 5px 10px; }
 }
