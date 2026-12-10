@@ -1,5 +1,7 @@
 # Error detection and correction
 
+Unit: 2
+
 From the exam syllabus: VRC, LRC, Hamming distance, Hamming code, CRC and checksum. Each question has exactly one right option, marked with [x].
 
 1. With even-parity VRC, what parity bit is added to the 7-bit data `1011001`?

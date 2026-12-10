@@ -1,14 +1,26 @@
 {
-  "title": "Data Communication & Networking",
   "short": "DCN",
-  "code": "",
+  "codes": [
+    "MCA40140"
+  ],
   "faculty": "",
   "order": 2,
   "sections": {
+    "Units": "Unit notes",
     "Slides": "Lecture slides",
     "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM"
   },
   "hide": [],
-  "links": []
+  "links": [],
+  "questionBanks": [
+    {
+      "file": "Question_Bank_Ans.md",
+      "title": "Unit-wise question bank"
+    },
+    {
+      "file": "Data_Communication_and_Security_Answer_Key.md",
+      "title": "End-term answer key"
+    }
+  ]
 }

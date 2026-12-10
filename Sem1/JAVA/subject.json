@@ -1,16 +1,37 @@
 {
-  "title": "Java Programming",
   "short": "Java",
-  "code": "",
+  "codes": [
+    "MCA40150",
+    "MCA40180"
+  ],
   "faculty": "",
   "order": 3,
   "labs": "java",
   "sections": {
+    "Units": "Unit notes",
     "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
     "lca": "Practical assignments",
     "src": "Programs"
   },
-  "hide": ["bin", "lib", "lca/*.pages"],
-  "links": []
+  "hide": [
+    "bin",
+    "lib",
+    "lca/*.pages"
+  ],
+  "links": [],
+  "questionBanks": [
+    {
+      "file": "JAVA_UNIT1_Question_Bank_Ans.md",
+      "title": "Unit 1 question bank"
+    },
+    {
+      "file": "Question_Bank_Ans.md",
+      "title": "Question bank: theory and programs"
+    },
+    {
+      "file": "javacca2_answers.md",
+      "title": "CCA 2 answers"
+    }
+  ]
 }

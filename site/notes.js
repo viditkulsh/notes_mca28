@@ -1,18 +1,24 @@
 // Indexes the class material for the website: every SemN/<Subject>/ folder, plus Common/.
+//  - merges in the syllabus (Common/curriculum.json): course codes, credits, assessment, units
 //  - copies every listed file to public/files/<same path as in the repo>
 //  - turns flashcard decks (*.cards.md, *.cards.csv) and quizzes (*.quiz.md) into public/study/…json
+//  - splits question banks (*_Ans.md, *answer key*.md, *answers.md) into questions for self-test
+//  - collects the entries of the full-text search index (build.js writes public/search.json)
 //  - returns the index that build.js writes into data.js as window.NOTES
 // Called by build.js. No npm packages needed.
 
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const MD = require('./public/mdutil.js'); // heading ids and note parts, shared with the browser
 
 const ROOT = path.join(__dirname, '..'); // repository root
 const PUBLIC = path.join(__dirname, 'public');
 const FILES_OUT = path.join(PUBLIC, 'files');
 const STUDY_OUT = path.join(PUBLIC, 'study');
 const BIG = 25 * 1024 * 1024; // warn above this; GitHub refuses files over 100 MB
+const CURRICULUM = path.join(ROOT, 'Common', 'curriculum.json');
+const BANK_RE = /(_ans|answer[\s_-]*key|answers)\.md$/i; // question banks found without a "questionBanks" list
 
 const KINDS = {
   pdf: 'pdf',
@@ -28,11 +34,17 @@ for (const ext of 'sql java py c cpp h js ts html css json xml yml yaml sh txt r
 
 const CARDS_RE = /\.cards\.(md|csv)$/i;
 const QUIZ_RE = /\.quiz\.md$/i;
-const META_FILES = new Set(['subject.json', 'semester.json']);
+const META_FILES = new Set(['subject.json', 'semester.json', 'curriculum.json']);
 
 const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 const isFence = (line) => /^\s*(```|~~~)/.test(line);
+
+// "Question_Bank_Ans.md" -> "Question Bank Ans"; program files keep their real name (same rule as browse.js).
+function displayName(name, kind) {
+  if (kind === 'code') return name;
+  return name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim() || name;
+}
 
 function kindOf(name) {
   if (CARDS_RE.test(name)) return 'cards';
@@ -308,11 +320,101 @@ function readStudy(item, outDir, used) {
   for (let k = 2; used.has(id); k++) id = `${slugify(base)}-${k}`;
   used.add(id);
 
+  // An optional "Unit: 2" line in the intro ties the deck or quiz to a syllabus unit.
+  let unit = null;
+  data.desc = (data.desc || '').replace(/^Unit:\s*(\d+)\s*$/im, (_, n) => { unit = Number(n); return ''; }).trim();
+
   const title = data.title || base.replace(/[_-]+/g, ' ').trim();
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify({ ...data, title, src: item.repoRel }));
-  const count = item.kind === 'quiz' ? data.questions.length : data.cards.length;
-  return { type: item.kind, id, title, count, src: item.rel };
+  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify({ ...data, title, unit, src: item.repoRel }));
+  const items = item.kind === 'quiz' ? data.questions.map((q) => q.q) : data.cards.map((c) => c.q);
+  return { type: item.kind, id, title, unit, count: items.length, src: item.rel, items };
+}
+
+// ---------- syllabus (Common/curriculum.json) ----------
+
+const curriculum = fs.existsSync(CURRICULUM) ? readJson(CURRICULUM) : { semesters: [], schemes: {}, types: {}, electives: {} };
+const courseByCode = new Map();
+curriculum.semesters.forEach((s) => s.courses.forEach((c, i) => courseByCode.set(c.code, { ...c, sem: s.n, index: i })));
+
+// [L, T, P, J] -> "3 lectures + 1 tutorial a week"
+function hoursText(ltpj = []) {
+  const [l, t, p, j] = ltpj;
+  const bits = [];
+  if (l) bits.push(`${l} lecture${l === 1 ? '' : 's'}`);
+  if (t) bits.push(`${t} tutorial${t === 1 ? '' : 's'}`);
+  if (p) bits.push(`${p} practical hour${p === 1 ? '' : 's'}`);
+  if (j) bits.push(`${j} project hour${j === 1 ? '' : 's'}`);
+  return bits.length ? `${bits.join(' + ')} a week` : '';
+}
+
+function courseInfo(c) {
+  return {
+    code: c.elective ? '' : c.code,
+    title: c.title,
+    type: (curriculum.types || {})[c.type] || c.type || '',
+    credits: c.credits || 0,
+    hours: hoursText(c.ltpj),
+    scheme: c.scheme || '',
+    assessment: (curriculum.schemes || {})[c.scheme] || null,
+    options: c.elective ? (curriculum.electives || {})[c.elective] || [] : undefined,
+  };
+}
+
+// ---------- question banks ----------
+
+// A question is an H2 or H3 that starts with a label: "U1-Q1.", "Q12.", "T3.", "B1.", "1.".
+const LABEL_RE = /^(?:(U\d+-Q\d+[a-z]?)|(Q\s?\d+[a-z]?)|([A-Z]{1,2}\d+[a-z]?(?:\s*(?:and|&|,|–|-{1,2})\s*[A-Z]{0,2}\d+[a-z]?)*)|(\d+))[.):]\s+(.+)$/;
+
+// Splits one question-bank Markdown file into questions. Headings that are not questions set the unit
+// ("Unit 2 — …") or a group ("Part A — Theory", "10 Marks Answers"). An answer runs until the next heading
+// at the question's level or above, so sub-headings inside an answer stay in it. Never throws.
+function parseQuestionBank(text) {
+  const lines = text.split(/\r?\n/);
+  const hs = MD.scanHeadings(text);
+  const out = [];
+  let unit = null;
+  let unitLevel = 9;
+  let group = '';
+  let skipUntil = -1;
+  hs.forEach((h, k) => {
+    if (h.line < skipUntil) return;
+    if (/^(table of )?contents$/i.test(h.plain)) {
+      const next = hs.slice(k + 1).find((x) => x.level <= h.level);
+      skipUntil = next ? next.line : lines.length;
+      return;
+    }
+    const m = h.level >= 2 && h.level <= 3 ? h.plain.match(LABEL_RE) : null;
+    if (!m) {
+      const u = h.level <= 2 && h.plain.match(/\bunit[\s:-]*(\d+)\b/i);
+      if (u) { unit = Number(u[1]); unitLevel = h.level; group = h.plain; }
+      else if (h.level <= unitLevel) { unit = null; unitLevel = 9; group = h.plain; }
+      else group = h.plain;
+      return;
+    }
+    const next = hs.slice(k + 1).find((x) => x.level <= h.level);
+    const end = next ? next.line : lines.length;
+    skipUntil = end;
+    const a = lines.slice(h.line + 1, end).join('\n').trim();
+    if (MD.plainBlock(a, 60).length < 20) return; // a heading with no real answer under it
+    out.push({ slug: h.slug, unit, group, label: (m[1] || m[2] || m[3] || m[4]).replace(/\s+/g, ' ').replace(/^Q (\d)/, 'Q$1'), q: m[5].trim(), a });
+  });
+  return out;
+}
+
+// ---------- search index ----------
+
+// One entry per H1–H3 of a note: { t: title, s: snippet, h: link, c: context, k: kind }.
+function noteEntries(text, href, ctx, questionSlugs) {
+  const lines = text.split(/\r?\n/);
+  const hs = MD.scanHeadings(text);
+  return hs
+    .filter((h) => h.level <= 3 && !/^(table of )?contents$/i.test(h.plain))
+    .map((h) => {
+      const next = hs.find((x) => x.line > h.line);
+      const body = lines.slice(h.line + 1, next ? next.line : lines.length).join('\n');
+      return { t: h.plain, s: MD.plainBlock(body, 140), h: `${href}?h=${encodeURIComponent(h.slug)}`, c: ctx, k: questionSlugs.has(h.slug) ? 'question' : 'note' };
+    });
 }
 
 function readLinks(links, where) {
@@ -362,21 +464,131 @@ function readSubject(semDir, folder, semId, ctxCopy) {
   counts.cards = study.filter((s) => s.type === 'cards').length;
   counts.quiz = study.filter((s) => s.type === 'quiz').length;
 
+  // Syllabus courses this folder covers (e.g. Java theory + Java lab).
+  const codes = Array.isArray(meta.codes) ? meta.codes : meta.code ? [meta.code] : [];
+  const courses = codes.map((c) => courseByCode.get(c)).filter(Boolean);
+  codes.filter((c) => !courseByCode.has(c)).forEach((c) => console.warn(`Warning: ${metaFile}: course code ${c} is not in Common/curriculum.json`));
+
+  // Every file, flat, for units and search.
+  const files = [];
+  sections.forEach((sec) => eachTreeFile(sec.tree, (f) => files.push({ ...f, sec: sec.title })));
+
+  // Units: from subject.json "units", else the syllabus of the first course that has units.
+  const unitSrc = Array.isArray(meta.units) ? meta.units : (courses.find((c) => c.units) || {}).units || [];
+  const units = unitSrc.map((u, i) => {
+    const n = i + 1;
+    const notesPath = u.notes || `Units/unit-${n}.md`;
+    const hasNotes = files.some((f) => f.p === notesPath);
+    const re = new RegExp(`\\b(?:unit|module)[\\s_-]*0*${n}(?!\\d)`, 'i');
+    const matches = (p) => (Array.isArray(u.match) && u.match.length ? u.match.some((m) => p.toLowerCase().includes(String(m).toLowerCase())) : re.test(p));
+    const related = files
+      .filter((f) => f.p !== notesPath && f.kind !== 'code' && f.kind !== 'other' && matches(f.p))
+      .map((f) => f.p);
+    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], notes: hasNotes ? notesPath : '', related, questions: 0 };
+  });
+
+  // Question banks → public/study/<sem>/<subject>/questions.json
+  const bankList = Array.isArray(meta.questionBanks)
+    ? meta.questionBanks
+    : files.filter((f) => f.kind === 'note' && BANK_RE.test(f.name)).map((f) => ({ file: f.p }));
+  const banks = [];
+  const questions = [];
+  const hrefBase = `#/${semId}/${id}`;
+  bankList.forEach((b, i) => {
+    const f = files.find((x) => x.p === b.file);
+    if (!f) { console.warn(`Warning: ${metaFile}: question bank ${b.file} not found`); return; }
+    const qs = parseQuestionBank(fs.readFileSync(path.join(abs, f.p), 'utf8'));
+    if (!qs.length) return;
+    const bankId = slugify(f.p.replace(/\.md$/i, ''));
+    banks.push({ id: bankId, title: b.title || displayName(f.name, 'note'), src: f.p, count: qs.length });
+    qs.forEach((q) => questions.push({ id: `${bankId}:${q.slug}`, bank: bankId, ...q }));
+  });
+  questions.forEach((q) => {
+    const u = units.find((x) => x.n === q.unit);
+    if (u) u.questions++;
+  });
+  if (questions.length) {
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'questions.json'), JSON.stringify({ banks, questions }));
+  }
+
+  const short = meta.short || (courses[0] && courses[0].short) || meta.title || folder.replace(/_/g, ' ');
+  const title = meta.title || (courses[0] && courses[0].title) || folder.replace(/_/g, ' ');
+  const semShort = `Sem ${semId.replace(/\D/g, '')}`;
+
+  // Search entries for this subject.
+  const search = [{ t: title, s: [codes.join(', '), `${units.length} units`].filter(Boolean).join(' · '), h: hrefBase, c: `${semShort} · ${short}`, k: 'subject' }];
+  units.forEach((u) => search.push({ t: `Unit ${u.n}: ${u.title}`, s: u.topics.join(', '), h: `${hrefBase}/unit/${u.n}`, c: `${semShort} · ${short}`, k: 'unit' }));
+  files.forEach((f) => {
+    const bankOf = banks.find((b) => b.src === f.p);
+    const ctxF = `${semShort} · ${short} · ${bankOf ? bankOf.title : displayName(f.name, f.kind)}`;
+    if (f.kind === 'note') {
+      const qSlugs = new Set(questions.filter((q) => banks.some((b) => b.id === q.bank && b.src === f.p)).map((q) => q.slug));
+      const encoded = f.p.split('/').map(encodeURIComponent).join('/');
+      search.push(...noteEntries(fs.readFileSync(path.join(abs, f.p), 'utf8'), `${hrefBase}/f/${encoded}`, ctxF, qSlugs));
+    } else {
+      const repo = `${dir}/${f.p}`.split('/').map(encodeURIComponent).join('/');
+      const viewable = ['code', 'image', 'audio', 'video'].includes(f.kind);
+      search.push({ t: displayName(f.name, f.kind), s: f.p, h: viewable ? `${hrefBase}/f/${f.p.split('/').map(encodeURIComponent).join('/')}` : `files/${repo}`, c: `${semShort} · ${short} · ${f.sec}`, k: 'file' });
+    }
+  });
+  study.forEach((it) => {
+    const link = `${hrefBase}/${it.type}/${encodeURIComponent(it.id)}`;
+    search.push({ t: it.title, s: `${it.count} ${it.type === 'quiz' ? 'questions' : 'cards'}`, h: link, c: `${semShort} · ${short} · ${it.type === 'quiz' ? 'Quiz' : 'Flashcards'}`, k: it.type });
+    it.items.forEach((q, i) => search.push({ t: MD.plainInline(q).slice(0, 160), s: it.title, h: it.type === 'cards' ? `${link}?card=${i}` : link, c: `${semShort} · ${short} · ${it.title}`, k: it.type === 'quiz' ? 'quiz' : 'card' }));
+    delete it.items;
+  });
+
   return {
     id,
     dir,
     folder,
-    title: meta.title || folder.replace(/_/g, ' '),
-    short: meta.short || meta.title || folder.replace(/_/g, ' '),
-    code: meta.code || '',
+    title,
+    short,
+    codes,
+    courses: courses.map(courseInfo),
     faculty: meta.faculty || '',
     about: meta.about || '',
     labs: meta.labs || '',
-    order: Number.isFinite(meta.order) ? meta.order : 50,
+    order: courses.length ? courses[0].index : (Number.isFinite(meta.order) ? meta.order : 50) + 100,
     links: readLinks(meta.links, metaFile),
     counts,
     sections,
     study,
+    units,
+    banks,
+    qcount: questions.length,
+    search,
+  };
+}
+
+function eachTreeFile(tree, fn) {
+  tree.forEach((n) => (n.children ? eachTreeFile(n.children, fn) : fn(n)));
+}
+
+// A syllabus course with no folder yet: shown in the semester list and on a short placeholder page.
+function placeholderSubject(c, semId) {
+  return {
+    id: c.code.toLowerCase(),
+    dir: '',
+    folder: '',
+    title: c.title,
+    short: c.short || c.title,
+    codes: c.elective ? [] : [c.code],
+    courses: [courseInfo(c)],
+    faculty: '',
+    about: '',
+    labs: '',
+    order: c.index,
+    links: [],
+    counts: {},
+    sections: [],
+    study: [],
+    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], notes: '', related: [], questions: 0 })),
+    banks: [],
+    qcount: 0,
+    placeholder: true,
+    search: [{ t: c.title, s: c.elective ? 'Programme elective' : c.code, h: `#/${semId}/${c.code.toLowerCase()}`, c: `Sem ${semId.replace(/\D/g, '')}`, k: 'subject' }],
   };
 }
 
@@ -385,26 +597,37 @@ function buildNotes() {
   fs.rmSync(STUDY_OUT, { recursive: true, force: true });
 
   const copy = [];
-  const semesters = fs
-    .readdirSync(ROOT, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && /^Sem\d+$/i.test(e.name))
-    .map((e) => ({ dir: e.name, n: Number(e.name.match(/\d+/)[0]) }))
-    .sort((a, b) => a.n - b.n)
-    .map(({ dir, n }) => {
-      const meta = readJson(path.join(ROOT, dir, 'semester.json'));
-      const id = `sem${n}`;
-      const subjects = fs
-        .readdirSync(path.join(ROOT, dir), { withFileTypes: true })
+  const folders = new Map(
+    fs.readdirSync(ROOT, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && /^Sem\d+$/i.test(e.name))
+      .map((e) => [Number(e.name.match(/\d+/)[0]), e.name])
+  );
+  const numbers = [...new Set([...folders.keys(), ...curriculum.semesters.map((s) => s.n)])].sort((a, b) => a - b);
+  const search = [];
+  const semesters = numbers.map((n) => {
+    const dir = folders.get(n) || '';
+    const meta = dir ? readJson(path.join(ROOT, dir, 'semester.json')) : {};
+    const id = `sem${n}`;
+    const subjects = dir
+      ? fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
         .filter((e) => e.isDirectory() && !builtInSkip(e.name) && !gitIgnored(`${dir}/${e.name}`))
         .map((e) => readSubject(dir, e.name, id, copy))
-        .filter((s) => s.sections.length || s.study.length || s.links.length)
-        .sort((a, b) => a.order - b.order || natural(a.title, b.title));
-      return { id, n, dir, title: meta.title || `Semester ${n}`, note: meta.note || '', subjects };
-    });
+        .filter((s) => s.sections.length || s.study.length || s.links.length || s.codes.length)
+      : [];
+    // Syllabus courses that no folder covers yet.
+    const covered = new Set(subjects.flatMap((s) => s.codes));
+    const cur = curriculum.semesters.find((s) => s.n === n);
+    if (cur) cur.courses.filter((c) => !covered.has(c.code)).forEach((c) => subjects.push(placeholderSubject({ ...c, index: cur.courses.indexOf(c) }, id)));
+    subjects.sort((a, b) => a.order - b.order || natural(a.title, b.title));
+    subjects.forEach((s) => { search.push(...s.search); delete s.search; });
+    const credits = cur ? cur.courses.reduce((sum, c) => sum + (c.credits || 0), 0) : 0;
+    return { id, n, dir, title: meta.title || `Semester ${n}`, note: meta.note || '', credits, started: !!dir, subjects };
+  });
 
   let common = [];
   if (fs.existsSync(path.join(ROOT, 'Common'))) {
     common = walk(path.join(ROOT, 'Common'), '', { dir: 'Common', hide: [], copy, study: [] });
+    eachTreeFile(common, (f) => search.push({ t: displayName(f.name, f.kind), s: 'Course document', h: `files/Common/${f.p.split('/').map(encodeURIComponent).join('/')}`, c: 'Course documents', k: 'file' }));
   }
 
   const warnings = [];
@@ -415,17 +638,19 @@ function buildNotes() {
     if (f.size > BIG) warnings.push(`${f.repoRel} is ${(f.size / 1048576).toFixed(1)} MB; consider compressing it or linking it instead`);
   }
 
-  const subjects = semesters.flatMap((s) => s.subjects);
+  const subjects = semesters.flatMap((s) => s.subjects).filter((s) => !s.placeholder);
   const stats = {
-    semesters: semesters.length,
+    semesters: semesters.filter((s) => s.started).length,
     subjects: subjects.length,
     files: copy.length,
     mb: copy.reduce((sum, f) => sum + f.size, 0) / 1048576,
-    decks: subjects.reduce((sum, s) => sum + s.counts.cards, 0),
-    quizzes: subjects.reduce((sum, s) => sum + s.counts.quiz, 0),
+    decks: subjects.reduce((sum, s) => sum + (s.counts.cards || 0), 0),
+    quizzes: subjects.reduce((sum, s) => sum + (s.counts.quiz || 0), 0),
+    units: subjects.reduce((sum, s) => sum + s.units.length, 0),
+    questions: subjects.map((s) => (s.qcount ? `${s.short} ${s.qcount}` : '')).filter(Boolean).join(', '),
     warnings,
   };
-  return { notes: { semesters, common }, stats };
+  return { notes: { semesters, common }, search, stats };
 }
 
-module.exports = { buildNotes, parseCards, parseCardsCsv, parseQuiz };
+module.exports = { buildNotes, parseCards, parseCardsCsv, parseQuiz, parseQuestionBank };

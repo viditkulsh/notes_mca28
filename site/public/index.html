@@ -4,28 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MCA Notes</title>
-  <meta name="description" content="Class notes for MCA 2026–28 at MIT-WPU, semester by semester: lecture slides, question banks with answers, lab programs (ADBMS, Java, Python), viva questions, flashcards and quizzes.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f5bea'/%3E%3Cpath d='M9 7h11l4 4v14H9z' fill='white'/%3E%3Cpath d='M12 15h9M12 19h9M12 23h6' stroke='%232f5bea' stroke-width='2'/%3E%3C/svg%3E">
+  <meta name="description" content="Study notes for MCA 2026–28 at MIT-WPU, semester by semester: the syllabus, unit notes, question banks with self-test, practice papers, lab programs, flashcards and quizzes.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4e8c'/%3E%3Cpath d='M8 8.5c3-.9 5.7-.6 8 1 2.3-1.6 5-1.9 8-1V24c-3-.9-5.7-.6-8 1-2.3-1.6-5-1.9-8-1z' fill='none' stroke='%23fbf8f1' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M16 9.5V25' stroke='%23fbf8f1' stroke-width='1.8'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved theme before the page paints (no flash of the wrong colours).
+    try { const t = localStorage.getItem('mca:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <div class="wrap">
+    <div class="top-in">
       <a class="brand" href="#/">MCA <span>Notes</span></a>
       <nav id="nav" aria-label="Semesters"></nav>
+      <div class="top-tools">
+        <button class="search-btn" id="search-open" type="button" aria-label="Search the notes"><span class="search-word">Search</span> <kbd>⌘K</kbd></button>
+        <button class="theme-btn" id="theme" type="button" aria-label="Theme">◐</button>
+      </div>
     </div>
   </header>
 
   <main id="app" class="wrap"></main>
 
   <footer class="wrap">
-    Shared by MCA 2026–28 students: professors' material plus our own notes and programs. Check them against your class notes before an exam.
-    <a href="https://github.com/viditkulsh/notes_mca28/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Add or fix notes on GitHub</a>.
+    <p>Shared by MCA 2026–28 students: professors' material plus our own notes and programs. Check them against your class notes before an exam.</p>
+    <p><a href="#/progress">Your progress</a> · <a href="https://github.com/viditkulsh/notes_mca28/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Add or fix notes</a></p>
   </footer>
 
   <script src="data.js"></script>
+  <script src="mdutil.js"></script>
+  <script src="progress.js"></script>
   <script src="browse.js"></script>
+  <script src="reader.js"></script>
+  <script src="practice.js"></script>
   <script src="study.js"></script>
+  <script src="search.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

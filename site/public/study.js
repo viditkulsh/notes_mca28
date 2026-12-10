@@ -3,8 +3,10 @@
 // (by convention in Study/); site/notes.js turns them into public/study/<sem>/<subject>/<id>.json.
 // The ADBMS and Java viva banks are offered as flashcard decks too.
 // Routes (via routeNotes in browse.js):
-//   #/sem1/adbms/cards/<id>    #/sem1/adbms/quiz/<id>    #/sem1/adbms/cards/viva  (the viva bank)
-// Progress (cards marked "Got it" / "Again", best quiz score) stays in this browser only.
+//   #/sem1/adbms/cards/<id>?card=3    #/sem1/adbms/quiz/<id>    #/sem1/adbms/cards/viva  (the viva bank)
+// Progress stays in this browser only: each card's "Got it" / "Again" and its review box
+// (Leitner: "Got it" moves a card up a box and it comes back after 1, 3, 7 or 14 days; "Again"
+// sends it back to box 1, due now), and the best quiz score.
 
 const VIVA_DECK = 'viva';
 let studyKeys = null; // keyboard handler of the deck or quiz on screen
@@ -43,12 +45,22 @@ function progressText(sem, sub, type, id, count) {
 function studyCard(sem, sub, it, withSubject = false) {
   const href = `#/${sem.id}/${sub.id}/${it.type}/${encodeURIComponent(it.id)}`;
   const prog = progressText(sem, sub, it.type, it.id, it.count);
+  const due = it.type === 'cards' ? dueCount(progressKey(sem, sub, 'cards', it.id)) : 0;
   const unit = it.type === 'quiz' ? 'question' : 'card';
-  return `<a class="study-card k-${it.type}" href="${href}">
-      <span class="study-type">${it.type === 'quiz' ? 'Quiz' : 'Flashcards'}${withSubject ? ` · ${esc(sub.short)}` : ''}</span>
+  return `<li class="study-card k-${it.type}"><a href="${href}">
       <span class="study-title">${esc(it.title)}</span>
-      <span class="study-meta">${it.count} ${unit}${it.count === 1 ? '' : 's'}${prog ? ` · ${prog}` : ''}</span>
-    </a>`;
+      <span class="study-meta">${it.type === 'quiz' ? 'Quiz' : 'Flashcards'}${withSubject ? ` · ${esc(sub.short)}` : ''} · ${it.count} ${unit}${it.count === 1 ? '' : 's'}${prog ? ` · ${prog}` : ''}${due ? ` · <strong>${due} due today</strong>` : ''}</span>
+    </a></li>`;
+}
+
+// ---------- review boxes (Leitner) ----------
+
+const DAY = 86400000;
+const BOX_DAYS = [0, 1, 3, 7, 14]; // box 1 → due tomorrow … box 4 → due in two weeks
+function dueCount(key) {
+  const boxes = (storeGet(key) || {}).boxes || {};
+  const now = Date.now();
+  return Object.values(boxes).filter((b) => b.due <= now).length;
 }
 
 // The subject page's "Study" row: its decks and quizzes, then the viva bank as flashcards.
@@ -81,12 +93,12 @@ function highlightIn(el) {
   });
 }
 
-async function showStudy(sem, sub, type, id) {
+async function showStudy(sem, sub, type, id, params = {}) {
   const page = document.getElementById('app');
   page.dataset.page = type === 'quiz' ? 'quiz' : 'cards';
   studyKeys = null;
   const shown = location.hash;
-  const path = crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, subHref(sem, sub)], ['Study', `${subHref(sem, sub)}#study`]]);
+  const path = crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, subHref(sem, sub)], ['Flashcards & quizzes', `${subHref(sem, sub)}/study`]]);
   page.innerHTML = `${path}<p class="note-loading">Loading…</p>`;
   window.scrollTo(0, 0);
 
@@ -114,29 +126,36 @@ async function showStudy(sem, sub, type, id) {
     if (location.hash !== shown) return;
     page.innerHTML = `${path}
       <h1>Could not open this ${type === 'quiz' ? 'quiz' : 'deck'}</h1>
-      <p class="lead">${esc(e.message)}. <a href="${subHref(sem, sub)}#study">Back to ${esc(sub.short)} →</a></p>`;
+      <p class="lead">${esc(e.message)}. <a href="${subHref(sem, sub)}/study">Back to ${esc(sub.short)} →</a></p>`;
     return;
   }
   if (location.hash !== shown) return;
   document.title = `${deck.title} | ${sub.short} | MCA Notes`;
-  const ctx = { deck, key: progressKey(sem, sub, type, id), path, back: `${subHref(sem, sub)}#study`, page };
+  Progress.visit(location.hash.replace(/\?.*$/, ''), deck.title, `${sub.short} · ${type === 'quiz' ? 'Quiz' : 'Flashcards'}`);
+  const ctx = { deck, key: progressKey(sem, sub, type, id), path, back: `${subHref(sem, sub)}/study`, page, startAt: Number(params.card) || 0 };
   if (type === 'quiz') runQuiz(ctx);
   else runCards(ctx);
 }
 
 // ---------- flashcards ----------
 
-function runCards({ deck, key, path, back, page }) {
+function runCards({ deck, key, path, back, page, startAt }) {
   const render = (t) => (deck.html ? t : mdBlock(t));
-  const marks = (storeGet(key) || {}).marks || {}; // card index -> "got" | "again"
+  const saved = storeGet(key) || {};
+  const marks = saved.marks || {}; // card index -> "got" | "again"
+  const boxes = saved.boxes || {}; // card index -> { b: box 0-4, due: time }
+  // Older saves only have marks: give those cards a box.
+  Object.entries(marks).forEach(([i, m]) => { if (!boxes[i]) boxes[i] = m === 'got' ? { b: 1, due: Date.now() + DAY } : { b: 0, due: Date.now() }; });
   let section = 'all';
+  let dueOnly = false;
   let shuffle = false;
   let order = [];
   let pos = 0;
   let flipped = false;
 
-  const pool = () => deck.cards.map((_, i) => i).filter((i) => section === 'all' || deck.cards[i].sec === section);
-  const save = () => storeSet(key, { marks });
+  const isDue = (i) => boxes[i] && boxes[i].due <= Date.now();
+  const pool = () => deck.cards.map((_, i) => i).filter((i) => (section === 'all' || deck.cards[i].sec === section) && (!dueOnly || isDue(i)));
+  const save = () => storeSet(key, { marks, boxes });
 
   page.innerHTML = `${path}
     <p class="eyebrow">Flashcards · ${deck.cards.length} cards</p>
@@ -147,6 +166,7 @@ function runCards({ deck, key, path, back, page }) {
         <option value="all">All sections</option>
         ${deck.sections.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}
       </select>` : ''}
+      <select id="mode" aria-label="Which cards"><option value="all">All cards</option><option value="due">Due today</option></select>
       <label class="check"><input type="checkbox" id="shuffle"> Shuffle</label>
       <button class="btn" id="restart">Start over</button>
       <button class="btn" id="reset">Reset progress</button>
@@ -158,11 +178,14 @@ function runCards({ deck, key, path, back, page }) {
   const stage = page.querySelector('#stage');
 
   function tally() {
-    const ids = pool();
+    const ids = deck.cards.map((_, i) => i).filter((i) => section === 'all' || deck.cards[i].sec === section);
     const got = ids.filter((i) => marks[i] === 'got').length;
     const again = ids.filter((i) => marks[i] === 'again').length;
+    const due = ids.filter(isDue).length;
     page.querySelector('#tally').innerHTML =
-      `<span class="mark-got">Got it ${got}</span> · <span class="mark-again">Again ${again}</span> · New ${ids.length - got - again}`;
+      `<span class="mark-got">Got it ${got}</span> · <span class="mark-again">Again ${again}</span> · New ${ids.length - got - again} · Due today ${due}`;
+    const opt = page.querySelector('#mode option[value="due"]');
+    if (opt) opt.textContent = `Due today (${due})`;
   }
 
   function start(ids) {
@@ -175,7 +198,7 @@ function runCards({ deck, key, path, back, page }) {
   function draw() {
     tally();
     if (!order.length) {
-      stage.innerHTML = '<p class="empty">No cards in this section.</p>';
+      stage.innerHTML = `<p class="empty">${dueOnly ? 'Nothing is due today. Come back tomorrow, or study all cards.' : 'No cards in this section.'}</p>`;
       return;
     }
     if (pos >= order.length) {
@@ -238,7 +261,10 @@ function runCards({ deck, key, path, back, page }) {
     draw();
   }
   function mark(m) {
-    marks[order[pos]] = m;
+    const i = order[pos];
+    marks[i] = m;
+    const b = m === 'got' ? Math.min(((boxes[i] && boxes[i].b) || 0) + 1, 4) : 0;
+    boxes[i] = { b, due: Date.now() + BOX_DAYS[b] * DAY };
     save();
     move(1);
   }
@@ -246,10 +272,12 @@ function runCards({ deck, key, path, back, page }) {
   const sel = page.querySelector('#section');
   if (sel) sel.addEventListener('change', () => { section = sel.value; start(pool()); });
   page.querySelector('#shuffle').addEventListener('change', (e) => { shuffle = e.target.checked; start(pool()); });
+  page.querySelector('#mode').addEventListener('change', (e) => { dueOnly = e.target.value === 'due'; start(pool()); });
   page.querySelector('#restart').addEventListener('click', () => start(pool()));
   page.querySelector('#reset').addEventListener('click', () => {
     if (!confirm('Forget which cards you marked in this deck?')) return;
     Object.keys(marks).forEach((k) => delete marks[k]);
+    Object.keys(boxes).forEach((k) => delete boxes[k]);
     save();
     start(pool());
   });
@@ -266,6 +294,7 @@ function runCards({ deck, key, path, back, page }) {
   };
 
   start(pool());
+  if (startAt > 0 && startAt < order.length) { pos = startAt; draw(); } // deep link from search: ?card=n
 }
 
 // ---------- quiz ----------

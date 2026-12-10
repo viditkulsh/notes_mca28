@@ -1,10 +1,12 @@
 {
-  "title": "Python Programming",
   "short": "Python",
-  "code": "",
+  "codes": [
+    "MCA40170"
+  ],
   "faculty": "",
   "order": 4,
   "sections": {
+    "Units": "Unit notes",
     "Slides": "Lecture slides",
     "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
@@ -14,6 +16,14 @@
     "CCA1": "CCA 1",
     "CCA2": "CCA 2"
   },
-  "hide": ["CCA2/*.docx"],
-  "links": []
+  "hide": [
+    "CCA2/*.docx"
+  ],
+  "links": [],
+  "questionBanks": [
+    {
+      "file": "Question_Bank_Ans.md",
+      "title": "Question bank"
+    }
+  ]
 }

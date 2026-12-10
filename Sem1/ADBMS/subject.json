@@ -1,11 +1,14 @@
 {
-  "title": "Advanced Database Management Systems",
   "short": "ADBMS",
-  "code": "",
+  "codes": [
+    "MCA40160",
+    "MCA40190"
+  ],
   "faculty": "",
   "order": 1,
   "labs": "adbms",
   "sections": {
+    "Units": "Unit notes",
     "Slides": "Lecture slides",
     "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
@@ -13,6 +16,20 @@
     "prac_adbms": "Lab practicals",
     "theo_adbms": "Theory SQL"
   },
-  "hide": ["prac_adbms/supabase", "prac_adbms/prac_notes.md", "theo_adbms/docker-compose.yml"],
-  "links": []
+  "hide": [
+    "prac_adbms/supabase",
+    "prac_adbms/prac_notes.md",
+    "theo_adbms/docker-compose.yml"
+  ],
+  "links": [],
+  "questionBanks": [
+    {
+      "file": "Question_Bank_Ans.md",
+      "title": "Unit-wise question bank"
+    },
+    {
+      "file": "cca_ques_bank-answer-key.md",
+      "title": "CCA question bank: distributed databases"
+    }
+  ]
 }

@@ -1,9 +1,13 @@
 {
-  "title": "Peace Studies",
-  "short": "Peace",
-  "code": "",
+  "short": "SSMMSC",
+  "codes": [
+    "PCE10040"
+  ],
   "faculty": "",
   "order": 6,
   "hide": [],
-  "links": []
+  "links": [],
+  "sections": {
+    "Units": "Unit notes"
+  }
 }

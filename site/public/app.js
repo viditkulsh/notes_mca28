@@ -1,10 +1,14 @@
 // MCA Notes website: plain JavaScript, no framework.
-// All content comes from data.js, which build.js generates.
-// Scripts: browse.js (semesters, subjects, file viewer) and study.js (flashcards, quizzes) load first;
-// this file holds the shared helpers, the ADBMS / Java lab pages and the router.
-// Pages (hash routes):
-//   #/  #/sem1    pick a subject        #/sem1/adbms  its files    #/sem1/adbms/f/<path>  one file
-//   #/sem1/adbms/cards/<deck>   #/sem1/adbms/quiz/<quiz>   flashcards and quizzes (study.js)
+// All content comes from data.js (build.js); notes, questions and the search index are fetched on demand.
+// Scripts load in this order: mdutil.js (shared with the build), progress.js, browse.js (home, subject,
+// library), reader.js (units and notes), practice.js (questions, practice papers), study.js (flashcards,
+// quizzes), search.js (⌘K), then this file: shared helpers, the ADBMS / Java lab pages and the router.
+// Pages (hash routes; a page may take ?query parameters):
+//   #/  #/sem1          a semester's courses      #/sem1/dcn            subject overview
+//   #/sem1/dcn/unit/2   a unit                    #/sem1/dcn/f/<path>   a note or file (?part=&h=)
+//   #/sem1/dcn/questions?unit=2   self-test       #/sem1/dcn/paper      practice paper
+//   #/sem1/dcn/library  all files                 #/sem1/dcn/study      flashcards and quizzes
+//   #/sem1/adbms/cards/<deck>   #/sem1/adbms/quiz/<quiz>                #/progress  your progress
 //   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
 //   #/prac        ADBMS practicals     #/p/3  one practical
 //   #/viva        ADBMS viva revision
@@ -662,9 +666,35 @@ function showJavaDetail(i) {
   window.scrollTo(0, 0);
 }
 
+// ---------- header: search button and theme ----------
+
+document.getElementById('search-open').addEventListener('click', () => Search.open());
+document.getElementById('search-open').querySelector('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
+// Theme: Auto (follows the device) → Light → Dark; the <head> script applies the saved choice before paint.
+const THEMES = { auto: ['◐', 'Theme: follows your device'], light: ['☀', 'Theme: light'], dark: ['☾', 'Theme: night reading'] };
+const themeBtn = document.getElementById('theme');
+function applyTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  const [icon, label] = THEMES[t] || THEMES.auto;
+  themeBtn.textContent = icon;
+  themeBtn.title = `${label} (click to change)`;
+  themeBtn.setAttribute('aria-label', label);
+}
+let theme = 'auto';
+try { theme = localStorage.getItem('mca:theme') || 'auto'; } catch (e) { /* storage blocked */ }
+applyTheme(theme);
+themeBtn.addEventListener('click', () => {
+  const order = Object.keys(THEMES);
+  theme = order[(order.indexOf(theme) + 1) % order.length];
+  try { localStorage.setItem('mca:theme', theme); } catch (e) { /* storage blocked */ }
+  applyTheme(theme);
+});
+
 // ---------- router ----------
 
-// Header links: one per semester folder (Sem 1 … Sem 4 as they start).
+// Header links: one per semester (Sem 1 … Sem 4, from the syllabus).
 document.getElementById('nav').innerHTML = NOTES.semesters
   .map((s) => `<a href="#/${s.id}" data-nav="${s.id}">Sem ${s.n}</a>`)
   .join('');
@@ -672,19 +702,30 @@ const highlightNav = (semId) =>
   document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === semId));
 
 function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const [pathPart, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = pathPart.split('/');
+  const params = Object.fromEntries(new URLSearchParams(query));
   const [page, a, b] = parts;
   // Leaving a list: remember where it was scrolled to.
   if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY;
   if (app.dataset.page === 'java') state.java.scroll = window.scrollY;
-  if (app.dataset.page === 'subject') notesState.scroll[app.dataset.key] = window.scrollY;
+  if (app.dataset.page === 'subject' || app.dataset.page === 'library') notesState.scroll[app.dataset.key] = window.scrollY;
   studyKeys = null;
+  stopPageTimer();
+  if (Search.isOpen()) Search.close();
+  app.dataset.layout = 'page';
 
-  // Home, semester, subject, file, flashcard and quiz pages (browse.js, study.js).
+  if (page === 'progress') {
+    showProgress();
+    highlightNav('');
+    return;
+  }
+
+  // Home, semester, subject, unit, note, practice, flashcard and quiz pages.
   if (!page || /^sem\d+$/i.test(page)) {
-    if (page) routeNotes(parts);
+    if (page) routeNotes(parts, params);
     else showSemester(null);
-    highlightNav(page ? page.toLowerCase() : latestSem && latestSem.id);
+    highlightNav(page ? page.toLowerCase() : currentSem && currentSem.id);
     return;
   }
 
@@ -720,11 +761,14 @@ function route() {
   highlightNav(lab ? lab.sem.id : '');
 }
 
-// Press "/" to jump to the search box.
+// Press "/" to jump to the page's own search box, or open the site search.
 document.addEventListener('keydown', (e) => {
   const search = document.getElementById('search');
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-  if (e.key === '/' && search && !typing) {
+  if (e.key === '/' && !search && !typing && !Search.isOpen() && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    Search.open();
+  } else if (e.key === '/' && search && !typing) {
     e.preventDefault();
     search.focus();
   }

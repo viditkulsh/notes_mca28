@@ -1,0 +1,278 @@
+{
+  "source": "Common/Stampped copy MCA 2026-28 Syllabus and structure.pdf (programme structure pages 9-13, Semester I course pages 16-35)",
+  "types": {
+    "PM": "Programme mandatory",
+    "PE": "Programme elective",
+    "UC": "University core",
+    "PR": "Project"
+  },
+  "schemes": {
+    "TT1": { "CCA1": 15, "MT": 30, "CCA2": 15, "TE": 40 },
+    "TT2": { "CCA1": 35, "MT": 30, "CCA2": 35 },
+    "PR": { "LCA1": 30, "LCA2": 30, "TE": 40 },
+    "PJ": { "LCA1": 33, "LCA2": 33, "LCA3": 34 },
+    "UP": { "CCA1": 15, "CCA2": 15, "CCA3": 30, "TE": 40 },
+    "M": null
+  },
+  "semesters": [
+    {
+      "n": 1,
+      "courses": [
+        {
+          "code": "MCA40140",
+          "title": "Data Communication and Security",
+          "type": "PM",
+          "ltpj": [4, 0, 0, 0],
+          "credits": 4,
+          "scheme": "TT1",
+          "units": [
+            {
+              "title": "Introduction and Physical Layer",
+              "sessions": 15,
+              "topics": ["Overview of computer networks", "OSI and TCP/IP reference models", "Guided and unguided transmission media", "Analog and digital communication", "Encoding and modulation", "Nyquist theorem", "Shannon's capacity", "Switching techniques: TDM, FDM"]
+            },
+            {
+              "title": "Data Link Layer",
+              "sessions": 15,
+              "topics": ["Framing", "Error detection and correction", "VRC", "LRC", "Hamming distance", "Hamming code", "CRC", "Stop-and-Wait protocol", "Sliding window protocol", "Go-Back-N ARQ", "Selective-Reject ARQ", "HDLC", "Channel allocation", "ALOHA", "CSMA protocols", "Collision-free protocols"]
+            },
+            {
+              "title": "Network Layer",
+              "sessions": 10,
+              "topics": ["Introduction to the network layer", "IPv4 and IPv6: header structure and features", "Comparison of IPv4 and IPv6", "Transition strategies: dual stack, tunnelling", "Addressing in the network layer", "Classful vs classless addressing", "Routing fundamentals", "Static and dynamic routing", "Routing protocols", "Causes and effects of congestion", "Congestion control: leaky bucket and token bucket", "Network Address Translation (NAT)"]
+            },
+            {
+              "title": "Transport Layer",
+              "sessions": 5,
+              "topics": ["Process-to-process delivery", "User datagram (UDP)", "Transmission Control Protocol (TCP)"]
+            },
+            {
+              "title": "Application Layer",
+              "sessions": 5,
+              "topics": ["Client-server model", "Socket interface", "DNS, SMTP and FTP"]
+            },
+            {
+              "title": "Network Security",
+              "sessions": 10,
+              "topics": ["Introduction to network security", "Common threats: malware, phishing, DoS attacks", "Cryptography basics: plaintext, ciphertext, encryption, decryption", "Authentication and authorization: passwords, two-factor authentication, biometrics", "Firewalls and VPNs"]
+            }
+          ]
+        },
+        {
+          "code": "MCA40150",
+          "title": "Java Programming",
+          "type": "PM",
+          "ltpj": [3, 0, 0, 0],
+          "credits": 3,
+          "scheme": "TT1",
+          "units": [
+            {
+              "title": "Fundamentals of Java",
+              "sessions": 4,
+              "topics": ["Objects, classes, abstraction, encapsulation, inheritance, polymorphism", "Identifiers and keywords", "Data types and coding conventions", "Expressions", "Control structures and decision making", "Arrays and their methods", "Garbage collection and finalize()"]
+            },
+            {
+              "title": "Java Classes and Inheritance",
+              "sessions": 6,
+              "topics": ["Classes, instances and methods", "Object creation and member access", "Argument passing", "Constructors", "Method overloading", "Static data, methods and blocks", "this, final and super keywords", "Nested and inner classes", "Wrapper classes", "String, String arrays, String methods, StringBuffer", "Superclass and subclass", "Abstract methods and classes", "Method overriding", "Upcasting and downcasting", "Dynamic method dispatch"]
+            },
+            {
+              "title": "Packages and Interfaces",
+              "sessions": 4,
+              "topics": ["Importing classes", "User-defined packages", "Modifiers and access control", "Implementing interfaces", "User-defined interfaces", "Adapter classes"]
+            },
+            {
+              "title": "Exception Handling",
+              "sessions": 4,
+              "topics": ["Types of exceptions", "try, catch, finally, throw, throws", "Nested try blocks", "Multiple catch statements", "User-defined exceptions"]
+            },
+            {
+              "title": "Java Input Output",
+              "sessions": 6,
+              "topics": ["java.io package", "File class", "Byte and character streams", "Buffered readers and writers", "FileReader, FileWriter and PrintWriter", "Sequential and random file access", "Serialization and deserialization"]
+            },
+            {
+              "title": "Multithreading Programming",
+              "sessions": 6,
+              "topics": ["Java thread model", "The main thread", "Creating one and multiple threads", "Thread priorities", "Synchronization", "Inter-thread communication", "Suspending, resuming and stopping threads"]
+            },
+            {
+              "title": "GUI Programming",
+              "sessions": 10,
+              "topics": ["Components, graphics and containers", "Frames and panels", "Layout managers: Border, Flow, Grid, Card", "AWT components", "Event delegation model: sources, handlers, listeners", "Adapters and anonymous classes", "Swing features and MVC", "Swing components: JButton, JRadioButton, JTextArea, JComboBox, JTable, JProgressBar, JSlider, dialogs"]
+            },
+            {
+              "title": "Java Collection Framework",
+              "sessions": 5,
+              "topics": ["Collection interfaces: Collection, List, Set, SortedSet", "Collection classes: ArrayList, LinkedList, HashSet"]
+            }
+          ]
+        },
+        {
+          "code": "MCA40160",
+          "title": "Advanced Database Management System",
+          "type": "PM",
+          "ltpj": [3, 0, 0, 0],
+          "credits": 3,
+          "scheme": "TT1",
+          "units": [
+            {
+              "title": "Database System Architectures",
+              "sessions": 6,
+              "topics": ["Centralized and client-server architectures", "Server system architectures", "Parallel systems", "Distributed systems"]
+            },
+            {
+              "title": "Parallel and Distributed Databases",
+              "sessions": 12,
+              "topics": ["I/O parallelism", "Inter- and intra-query parallelism", "Inter- and intra-operation parallelism", "Distributed data storage", "Distributed transactions", "Commit protocols", "Concurrency control", "Distributed query processing", "Three-tier client-server architecture"]
+            },
+            {
+              "title": "Object-Oriented Databases",
+              "sessions": 9,
+              "topics": ["Object database concepts", "Object identity", "Object structure and type constructors", "Encapsulation of operations, methods and persistence", "Type and class hierarchies and inheritance", "Complex objects", "ODMG model, ODL and OQL", "Object-relational and extended-relational systems", "Object-relational features in SQL / Oracle"]
+            },
+            {
+              "title": "XML Databases",
+              "sessions": 9,
+              "topics": ["XML data model", "XML documents", "DTD and XML Schema", "XML querying", "Web databases and JDBC", "Information retrieval", "Data warehousing", "Data mining"]
+            },
+            {
+              "title": "Mobile and Multimedia Databases",
+              "sessions": 9,
+              "topics": ["Location and handoff management", "Effect of mobility on data management", "Location-dependent data distribution", "Mobile transaction models", "Concurrency control and commit protocols", "Mobile database recovery", "Multidimensional data structures", "Image, text, video and audio databases", "Multimedia database design"]
+            }
+          ]
+        },
+        {
+          "code": "MCA40170",
+          "title": "Python Programming",
+          "type": "PM",
+          "ltpj": [3, 1, 0, 0],
+          "credits": 4,
+          "scheme": "TT1",
+          "units": [
+            {
+              "title": "Fundamentals of Python Programming",
+              "sessions": 15,
+              "topics": ["Installation and data types", "Variables, identifiers, keywords and literals", "Strings", "Operators: arithmetic, relational, logical, boolean, assignment, membership, identity, bitwise", "Input and output", "Branching: if-else, if-elif-else", "Indentation", "Loops: for, while", "exit(), break, continue and pass"]
+            },
+            {
+              "title": "Functions and Data Structures",
+              "sessions": 15,
+              "topics": ["Built-in functions (math, statistics)", "User-defined functions", "Positional, default, keyword and variable-length arguments", "Scope and return", "Recursion", "Lists: adding, updating, nesting, cloning, sorting, slicing, methods", "Mutability and aliasing", "Tuples", "Sets", "Dictionaries and their methods"]
+            },
+            {
+              "title": "Regular Expressions and Modules",
+              "sessions": 15,
+              "topics": ["Regular expressions and match()", "Modules: from, namespaces, aliasing", "Packages: pandas, NumPy, scikit-learn, Matplotlib"]
+            },
+            {
+              "title": "Object-Oriented Programming",
+              "sessions": 15,
+              "topics": ["Classes and objects", "Instances as arguments and return values", "Built-in class attributes", "Inheritance", "Method overriding", "Data encapsulation and hiding", "Exception handling"]
+            }
+          ]
+        },
+        { "code": "MCA40180", "title": "Lab on Java Programming", "type": "PM", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PR" },
+        { "code": "MCA40190", "title": "Lab on Advanced Database Management System", "type": "PM", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PR" },
+        {
+          "code": "DCA40010",
+          "title": "Research Methodology",
+          "type": "UC",
+          "ltpj": [4, 0, 0, 0],
+          "credits": 4,
+          "scheme": "TT1",
+          "units": [
+            {
+              "title": "Introduction",
+              "sessions": 12,
+              "topics": ["Meaning and objectives of research methodology", "Motivation and types of research", "Research approaches and significance", "Research methods vs methodology", "Research process", "Criteria of good research", "Nature of computer science research", "Defining the research problem"]
+            },
+            {
+              "title": "Review of Literature",
+              "sessions": 12,
+              "topics": ["Need and significance of a literature review", "Methods for review and documentation", "Gap analysis", "Sources: books, journals, proceedings, theses", "Online searching: SciFinder, Scopus, ScienceDirect", "Citation index, impact factor, h-index"]
+            },
+            {
+              "title": "Research Design",
+              "sessions": 12,
+              "topics": ["Meaning and need of research design", "Features of a good design", "Types of research design", "Principles of experimental design", "Types of data", "Primary data: observation, interviews, questionnaires, schedules", "Questionnaires vs schedules"]
+            },
+            {
+              "title": "Modelling, Analysis and Discussion",
+              "sessions": 12,
+              "topics": ["Structured and unstructured data", "Scales of measurement", "Population and sample", "Descriptive statistics and visualization", "Probability, random variables and hypothesis testing", "Association, clustering and classification", "Models and model building", "Classification, tabulation and interpretation", "Findings, limitations and future work"]
+            },
+            {
+              "title": "Research Ethics and Publication",
+              "sessions": 12,
+              "topics": ["Research ethics, codes and policies", "Publishing ethically and research misconduct", "Ethical clearance proposals", "Footnotes and bibliographies", "Copyright and plagiarism", "Peer review and submission", "Structured paper and report writing"]
+            }
+          ]
+        },
+        { "code": "PCE10040", "title": "Scientific Studies of Mind, Matter, Spirit and Consciousness", "short": "SSMMSC", "type": "UC", "ltpj": [2, 0, 0, 0], "credits": 2, "scheme": "UP" },
+        { "code": "YOG10030", "title": "Yoga", "type": "UC", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PJ" }
+      ]
+    },
+    {
+      "n": 2,
+      "courses": [
+        { "code": "MCA40200", "title": "Advanced Java", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "TT1" },
+        { "code": "MCA40210", "title": "Data Structures and Algorithms", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "TT1" },
+        { "code": "MCA40220", "title": "Statistics and Probability", "type": "PM", "ltpj": [4, 0, 0, 0], "credits": 4, "scheme": "TT1" },
+        { "code": "MCA40230", "title": "Lab on Advanced Java", "type": "PM", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PR" },
+        { "code": "MCA40240", "title": "Lab on Data Structures and Algorithms", "type": "PM", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PR" },
+        { "code": "PE1", "title": "Programme Elective I", "type": "PE", "ltpj": [3, 1, 0, 0], "credits": 4, "scheme": "TT1", "elective": "PE1" },
+        { "code": "PE2", "title": "Programme Elective II", "type": "PE", "ltpj": [3, 1, 0, 0], "credits": 4, "scheme": "TT1", "elective": "PE2" },
+        { "code": "DCA40020", "title": "Cognitive Skills", "type": "PR", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PJ" },
+        { "code": "PCE10050", "title": "Peace Building: Global Initiatives", "type": "UC", "ltpj": [2, 0, 0, 0], "credits": 2, "scheme": "UP" }
+      ]
+    },
+    {
+      "n": 3,
+      "courses": [
+        { "code": "MCA40260", "title": "DevOps", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "TT1" },
+        { "code": "MCA40270", "title": "Full Stack Development", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "TT1" },
+        { "code": "MCA40280", "title": "Software Testing and Quality Assurance", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "TT1" },
+        { "code": "MCA40290", "title": "Lab on Full Stack Development", "type": "PM", "ltpj": [0, 0, 2, 0], "credits": 1, "scheme": "PR" },
+        { "code": "PE3", "title": "Programme Elective III", "type": "PE", "ltpj": [3, 1, 0, 0], "credits": 4, "scheme": "TT1", "elective": "PE3" },
+        { "code": "PE4", "title": "Programme Elective IV", "type": "PE", "ltpj": [3, 1, 0, 0], "credits": 4, "scheme": "TT1", "elective": "PE4" },
+        { "code": "MCA40250", "title": "Research Paper Writing", "type": "PR", "ltpj": [0, 1, 0, 0], "credits": 1, "scheme": "PJ" },
+        { "code": "MCA40300", "title": "Mini Project", "type": "PR", "ltpj": [0, 0, 0, 3], "credits": 1, "scheme": "PJ" }
+      ]
+    },
+    {
+      "n": 4,
+      "courses": [
+        { "code": "MOOC", "title": "MOOC", "type": "PM", "ltpj": [3, 0, 0, 0], "credits": 3, "scheme": "M" },
+        { "code": "DCA50010", "title": "Internship / Capstone Project", "type": "PR", "ltpj": [0, 0, 0, 45], "credits": 15, "scheme": "PR" }
+      ]
+    }
+  ],
+  "electives": {
+    "PE1": [
+      { "code": "MCA50170", "title": "Data Science and Analytics" },
+      { "code": "MCA50180", "title": "Mobile Application Development - iOS Programming" },
+      { "code": "MCA50190", "title": "Next Generation Database" },
+      { "code": "MCA50200", "title": "Cloud Computing" }
+    ],
+    "PE2": [
+      { "code": "MCA50210", "title": "Artificial Intelligence and Machine Learning" },
+      { "code": "MCA50220", "title": "Advanced Software Development Methodologies" },
+      { "code": "MCA50230", "title": "Data Mining and Data Warehousing" },
+      { "code": "MCA50240", "title": "Internet of Things" }
+    ],
+    "PE3": [
+      { "code": "MCA50250", "title": "Deep Learning and Introduction to NLP" },
+      { "code": "MCA50260", "title": "Advanced Internet Technology" },
+      { "code": "MCA50270", "title": "Data Engineering" },
+      { "code": "MCA50280", "title": "Information Security Audit" }
+    ],
+    "PE4": [
+      { "code": "MCA50290", "title": "Computer Vision & Digital Image Processing" },
+      { "code": "MCA50300", "title": "ReactJS" },
+      { "code": "MCA50310", "title": "Big Data Analytics" },
+      { "code": "MCA50320", "title": "Data Privacy and Security" }
+    ]
+  }
+}

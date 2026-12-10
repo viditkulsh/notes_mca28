@@ -1,10 +1,12 @@
 {
-  "title": "Research Methodology",
   "short": "RM",
-  "code": "",
+  "codes": [
+    "DCA40010"
+  ],
   "faculty": "",
   "order": 5,
   "sections": {
+    "Units": "Unit notes",
     "Slides": "Lecture slides",
     "Reference": "Reference books & papers",
     "Study": "Flashcards & quizzes",

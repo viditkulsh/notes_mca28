@@ -4,7 +4,7 @@
 
 Unofficial, student-maintained notes for the MCA (2026–28 batch) at MIT World Peace University.
 
-Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**, semester by semester: slides, PDFs, question banks with answers, programs, the ADBMS and Java lab pages with viva questions, plus flashcards and quizzes. The site is built from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**, organised like the syllabus: semester → course (code, credits, assessment) → one page per unit with its topics, notes, slides and questions. Question banks become a self-test page and timed practice papers. There are flashcards that come back for review, quizzes, the ADBMS and Java lab pages, ⌘K search through every note, and progress saved in your browser. The site is rebuilt from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 These are **not** official course materials — they're personal notes, practice programs, and important questions collected by students while going through the course. Use them as a supplement to your own study, and expect the occasional mistake.
 
@@ -21,8 +21,7 @@ Each semester has its own folder (`Sem1/`, then `Sem2/` … `Sem4/` as they star
 | [Sem1/JAVA/](Sem1/JAVA/) | Java | [Question bank](Sem1/JAVA/Question_Bank.md) with [answers](Sem1/JAVA/Question_Bank_Ans.md), theory [notes](Sem1/JAVA/src/theory/notes.md), the practical assignments 1–10 with programs in [lca/assignments/](Sem1/JAVA/lca/assignments/) and [viva questions](Sem1/JAVA/lca/viva_ques/viva_questions.md), and source under `src/` — `theory/` for concept demos (arrays, loops, utilities) and `practical/` for lab programs, one folder per lab |
 | [Sem1/Python/](Sem1/Python/) | Python | [Question bank](Sem1/Python/Question_Bank.md) with [answers](Sem1/Python/Question_Bank_Ans.md), the mid-term [paper pattern](Sem1/Python/Paper_pattern.pdf), unit-wise lecture [slides](Sem1/Python/Slides/), and programs covering data types, strings, lists, dictionaries, conditionals, and functions |
 | [Sem1/Research_Methodology/](Sem1/Research_Methodology/) | Research Methodology | [Reference links](Sem1/Research_Methodology/Important_Links.md), lecture [slides](Sem1/Research_Methodology/Slides/), and [reading material](Sem1/Research_Methodology/Reference/) on paper structure and the research gap framework |
-| [Sem1/peace/](Sem1/peace/) | Peace Studies | [Submission links and deadlines](Sem1/peace/dates.md) for CCA assignments, plus the CCA brief and study material PDFs |
-| [Sem1/Exams/](Sem1/Exams/) | — | Mid-term [syllabus, dates and timetable](Sem1/Exams/MidTerm/Syllabus_MidTerm.md) |
+| [Sem1/peace/](Sem1/peace/) | Scientific Studies of Mind, Matter, Spirit and Consciousness (PCE10040) | [Submission links and deadlines](Sem1/peace/dates.md) for CCA assignments, plus the CCA brief and study material PDFs |
 
 The overall course structure (all four semesters) is in [Common/Stampped copy MCA 2026-28 Syllabus and structure.pdf](Common/Stampped%20copy%20MCA%202026-28%20Syllabus%20and%20structure.pdf). The code for the website is in [site/](site/) (see its [README](site/README.md)).
 
@@ -30,11 +29,12 @@ The overall course structure (all four semesters) is in [Common/Stampped copy MC
 
 ```
 mitwpu-mca28/
-├── Common/                        # course-wide documents (the 4-semester syllabus)
+├── Common/                        # the 4-semester syllabus PDF and curriculum.json (codes, credits, units)
 ├── Sem1/
 │   ├── semester.json              # the semester's title on the website
 │   ├── ADBMS/
-│   │   ├── subject.json           # name, faculty, section titles, files to hide on the site
+│   │   ├── subject.json           # course codes, question banks, section titles, files to hide
+│   │   ├── Units/                 # unit-1.md, unit-2.md … notes shown on each unit's page
 │   │   ├── Question_Bank.md       # important questions — unit-wise, then by lecture date
 │   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
 │   │   ├── Important_Links.md     # shared sheets, drive folders and exam dates
@@ -49,9 +49,6 @@ mitwpu-mca28/
 │   │   ├── Syllabus.md            # exam syllabus
 │   │   ├── Slides/                # Module 1–2 lecture slides
 │   │   └── Study/                 # quizzes
-│   ├── Exams/
-│   │   ├── MidTerm/               # mid-term syllabus, dates and timetable
-│   │   └── EndTerm/               # end-term ADBMS LCA question set
 │   ├── JAVA/
 │   │   ├── Question_Bank.md       # Unit 1 question bank (theory, MCQs, practicals)
 │   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
