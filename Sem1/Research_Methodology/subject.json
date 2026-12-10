@@ -1,0 +1,17 @@
+{
+  "short": "RM",
+  "codes": [
+    "DCA40010"
+  ],
+  "faculty": "",
+  "order": 5,
+  "sections": {
+    "Units": "Unit notes",
+    "Slides": "Lecture slides",
+    "Reference": "Reference books & papers",
+    "Study": "Flashcards & quizzes",
+    "NotebookLM": "NotebookLM"
+  },
+  "hide": [],
+  "links": []
+}

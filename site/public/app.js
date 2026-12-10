@@ -1,7 +1,14 @@
-// MCA Labs website: plain JavaScript, no framework.
-// All content comes from data.js, which build.js generates.
-// Pages (hash routes):
-//   #/            pick a subject
+// MCA Notes website: plain JavaScript, no framework.
+// All content comes from data.js (build.js); notes, questions and the search index are fetched on demand.
+// Scripts load in this order: mdutil.js (shared with the build), progress.js, browse.js (home, subject,
+// library), reader.js (units and notes), practice.js (questions, practice papers), study.js (flashcards,
+// quizzes), search.js (⌘K), then this file: shared helpers, the ADBMS / Java lab pages and the router.
+// Pages (hash routes; a page may take ?query parameters):
+//   #/  #/sem1          a semester's courses      #/sem1/dcn            subject overview
+//   #/sem1/dcn/unit/2   a unit                    #/sem1/dcn/f/<path>   a note or file (?part=&h=)
+//   #/sem1/dcn/questions?unit=2   self-test       #/sem1/dcn/paper      practice paper
+//   #/sem1/dcn/library  all files                 #/sem1/dcn/study      flashcards and quizzes
+//   #/sem1/adbms/cards/<deck>   #/sem1/adbms/quiz/<quiz>                #/progress  your progress
 //   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
 //   #/prac        ADBMS practicals     #/p/3  one practical
 //   #/viva        ADBMS viva revision
@@ -130,6 +137,11 @@ const JAVA_KEYWORDS = (
   'transient try void volatile while true false var'
 ).split(' ');
 
+const PY_KEYWORDS = (
+  'False None True and as assert async await break class continue def del elif else except finally for ' +
+  'from global if import in is lambda nonlocal not or pass raise return try while with yield self print'
+).split(' ');
+
 const TOKENS = {
   sql: new RegExp(
     "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)" + // 1 comment
@@ -143,6 +155,14 @@ const TOKENS = {
     '|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)+\')' + //   2 string / char
     '|(\\b(?:' + JAVA_KEYWORDS.join('|') + ')\\b|@\\w+)' + //        3 keyword or @annotation
     '|\\b(\\d+(?:\\.\\d+)?[LlFfDd]?)\\b', //                         4 number
+    'g'
+  ),
+  python: new RegExp(
+    '(#[^\\n]*)' + //                                                1 comment
+    '|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'' + //                 2 string: triple-quoted …
+    '|"(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\')' + //      … or one-line
+    '|\\b(' + PY_KEYWORDS.join('|') + ')\\b' + //                    3 keyword
+    '|\\b(\\d+(?:\\.\\d+)?)\\b', //                                  4 number
     'g'
   ),
 };
@@ -205,7 +225,7 @@ function vivaCard(it) {
 function adbmsTabs(current) {
   const tab = (id, href, label) =>
     `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  return `<nav class="subtabs" aria-label="ADBMS">
+  return `${labPath('adbms')}<nav class="subtabs" aria-label="ADBMS">
     ${tab('lca', '#/adbms', 'LCA programs')}${tab('prac', '#/prac', 'Practicals')}${tab('viva', '#/viva', 'Viva')}
   </nav>`;
 }
@@ -214,43 +234,9 @@ function adbmsTabs(current) {
 function javaTabs(current) {
   const tab = (id, href, label) =>
     `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  return `<nav class="subtabs" aria-label="Java">
+  return `${labPath('java')}<nav class="subtabs" aria-label="Java">
     ${tab('list', javaListHref(), 'Assignments')}${tab('viva', '#/java/viva', 'Viva')}
   </nav>`;
-}
-
-// ---------- page: home ----------
-
-function showHome() {
-  app.dataset.page = 'home';
-  document.title = 'MCA Labs: ADBMS and Java';
-  const vivaCount = vivaItems.length;
-
-  app.innerHTML = `
-    <h1>MCA lab programs</h1>
-    <p class="lead">Student-prepared programs, notes and viva answers for the MCA 2026–28 labs. Pick a subject.</p>
-
-    <div class="subjects">
-      <section class="subject">
-        <h2><a href="#/adbms">ADBMS <span aria-hidden="true">→</span></a></h2>
-        <p>LCA exam programs and lab practicals, each in Oracle PL/SQL and PostgreSQL, plus viva revision.</p>
-        <div class="subject-links">
-          <a class="chip" href="#/adbms">LCA programs <span>${questions.length}</span></a>
-          <a class="chip" href="#/prac">Practicals <span>${practicals.length}</span></a>
-          <a class="chip" href="#/viva">Viva <span>${vivaCount}</span></a>
-        </div>
-      </section>
-
-      <section class="subject">
-        <h2><a href="#/java">Java <span aria-hidden="true">→</span></a></h2>
-        <p>Practical assignments 1–10: ${JAVA.questions.length} questions with complete programs, notes and theory answers, plus viva revision.</p>
-        <div class="subject-links">
-          ${JAVA.assignments.map((a) => `<a class="chip" href="#/java/${a.n}" title="${esc(a.topic)}">A${a.n}</a>`).join('')}
-          <a class="chip" href="#/java/viva">Viva <span>${javaVivaItems.length}</span></a>
-        </div>
-      </section>
-    </div>`;
-  window.scrollTo(0, 0);
 }
 
 // ---------- page: list of programs (LCA or practicals) ----------
@@ -680,17 +666,72 @@ function showJavaDetail(i) {
   window.scrollTo(0, 0);
 }
 
+// ---------- header: search button and theme ----------
+
+document.getElementById('search-open').addEventListener('click', () => Search.open());
+document.getElementById('search-open').querySelector('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
+// Theme: Auto (follows the device) → Light → Dark; the <head> script applies the saved choice before paint.
+const THEMES = { auto: ['◐', 'Theme: follows your device'], light: ['☀', 'Theme: light'], dark: ['☾', 'Theme: night reading'] };
+const themeBtn = document.getElementById('theme');
+function applyTheme(t) {
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  const [icon, label] = THEMES[t] || THEMES.auto;
+  themeBtn.textContent = icon;
+  themeBtn.title = `${label} (click to change)`;
+  themeBtn.setAttribute('aria-label', label);
+}
+let theme = 'auto';
+try { theme = localStorage.getItem('mca:theme') || 'auto'; } catch (e) { /* storage blocked */ }
+applyTheme(theme);
+themeBtn.addEventListener('click', () => {
+  const order = Object.keys(THEMES);
+  theme = order[(order.indexOf(theme) + 1) % order.length];
+  try { localStorage.setItem('mca:theme', theme); } catch (e) { /* storage blocked */ }
+  applyTheme(theme);
+});
+
 // ---------- router ----------
 
+// Header links: one per semester (Sem 1 … Sem 4, from the syllabus).
+document.getElementById('nav').innerHTML = NOTES.semesters
+  .map((s) => `<a href="#/${s.id}" data-nav="${s.id}">Sem ${s.n}</a>`)
+  .join('');
+const highlightNav = (semId) =>
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === semId));
+
 function route() {
-  const [page, a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  const [pathPart, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = pathPart.split('/');
+  const params = Object.fromEntries(new URLSearchParams(query));
+  const [page, a, b] = parts;
   // Leaving a list: remember where it was scrolled to.
   if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY;
   if (app.dataset.page === 'java') state.java.scroll = window.scrollY;
+  if (app.dataset.page === 'subject' || app.dataset.page === 'library') notesState.scroll[app.dataset.key] = window.scrollY;
+  studyKeys = null;
+  stopPageTimer();
+  if (Search.isOpen()) Search.close();
+  app.dataset.layout = 'page';
+
+  if (page === 'progress') {
+    showProgress();
+    highlightNav('');
+    return;
+  }
+
+  // Home, semester, subject, unit, note, practice, flashcard and quiz pages.
+  if (!page || /^sem\d+$/i.test(page)) {
+    if (page) routeNotes(parts, params);
+    else showSemester(null);
+    highlightNav(page ? page.toLowerCase() : currentSem && currentSem.id);
+    return;
+  }
 
   // "q" -> lca, "p" -> prac; an unknown number falls back to that set's list.
   const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
-  let nav = 'adbms';
+  let nav = 'adbms'; // which lab; the header highlights its semester
   if (page === 'viva') {
     showViva('viva');
   } else if (page === 'java' && a === 'viva') {
@@ -712,18 +753,22 @@ function route() {
   } else if (key) {
     showList(key);
   } else {
-    showHome();
+    showSemester(null); // unknown route
     nav = '';
   }
 
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === nav));
+  const lab = nav && labSubject(nav);
+  highlightNav(lab ? lab.sem.id : '');
 }
 
-// Press "/" to jump to the search box.
+// Press "/" to jump to the page's own search box, or open the site search.
 document.addEventListener('keydown', (e) => {
   const search = document.getElementById('search');
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-  if (e.key === '/' && search && !typing) {
+  if (e.key === '/' && !search && !typing && !Search.isOpen() && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    Search.open();
+  } else if (e.key === '/' && search && !typing) {
     e.preventDefault();
     search.focus();
   }
