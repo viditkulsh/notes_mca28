@@ -1,0 +1,16 @@
+{
+  "title": "Java Programming",
+  "short": "Java",
+  "code": "",
+  "faculty": "",
+  "order": 3,
+  "labs": "java",
+  "sections": {
+    "Study": "Flashcards & quizzes",
+    "NotebookLM": "NotebookLM",
+    "lca": "Practical assignments",
+    "src": "Programs"
+  },
+  "hide": ["bin", "lib", "lca/*.pages"],
+  "links": []
+}

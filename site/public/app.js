@@ -1,7 +1,10 @@
-// MCA Labs website: plain JavaScript, no framework.
+// MCA Notes website: plain JavaScript, no framework.
 // All content comes from data.js, which build.js generates.
+// Scripts: browse.js (semesters, subjects, file viewer) and study.js (flashcards, quizzes) load first;
+// this file holds the shared helpers, the ADBMS / Java lab pages and the router.
 // Pages (hash routes):
-//   #/            pick a subject
+//   #/  #/sem1    pick a subject        #/sem1/adbms  its files    #/sem1/adbms/f/<path>  one file
+//   #/sem1/adbms/cards/<deck>   #/sem1/adbms/quiz/<quiz>   flashcards and quizzes (study.js)
 //   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
 //   #/prac        ADBMS practicals     #/p/3  one practical
 //   #/viva        ADBMS viva revision
@@ -130,6 +133,11 @@ const JAVA_KEYWORDS = (
   'transient try void volatile while true false var'
 ).split(' ');
 
+const PY_KEYWORDS = (
+  'False None True and as assert async await break class continue def del elif else except finally for ' +
+  'from global if import in is lambda nonlocal not or pass raise return try while with yield self print'
+).split(' ');
+
 const TOKENS = {
   sql: new RegExp(
     "(--[^\\n]*|/\\*[\\s\\S]*?\\*/)" + // 1 comment
@@ -143,6 +151,14 @@ const TOKENS = {
     '|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)+\')' + //   2 string / char
     '|(\\b(?:' + JAVA_KEYWORDS.join('|') + ')\\b|@\\w+)' + //        3 keyword or @annotation
     '|\\b(\\d+(?:\\.\\d+)?[LlFfDd]?)\\b', //                         4 number
+    'g'
+  ),
+  python: new RegExp(
+    '(#[^\\n]*)' + //                                                1 comment
+    '|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'' + //                 2 string: triple-quoted …
+    '|"(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\')' + //      … or one-line
+    '|\\b(' + PY_KEYWORDS.join('|') + ')\\b' + //                    3 keyword
+    '|\\b(\\d+(?:\\.\\d+)?)\\b', //                                  4 number
     'g'
   ),
 };
@@ -205,7 +221,7 @@ function vivaCard(it) {
 function adbmsTabs(current) {
   const tab = (id, href, label) =>
     `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  return `<nav class="subtabs" aria-label="ADBMS">
+  return `${labPath('adbms')}<nav class="subtabs" aria-label="ADBMS">
     ${tab('lca', '#/adbms', 'LCA programs')}${tab('prac', '#/prac', 'Practicals')}${tab('viva', '#/viva', 'Viva')}
   </nav>`;
 }
@@ -214,43 +230,9 @@ function adbmsTabs(current) {
 function javaTabs(current) {
   const tab = (id, href, label) =>
     `<a href="${href}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
-  return `<nav class="subtabs" aria-label="Java">
+  return `${labPath('java')}<nav class="subtabs" aria-label="Java">
     ${tab('list', javaListHref(), 'Assignments')}${tab('viva', '#/java/viva', 'Viva')}
   </nav>`;
-}
-
-// ---------- page: home ----------
-
-function showHome() {
-  app.dataset.page = 'home';
-  document.title = 'MCA Labs: ADBMS and Java';
-  const vivaCount = vivaItems.length;
-
-  app.innerHTML = `
-    <h1>MCA lab programs</h1>
-    <p class="lead">Student-prepared programs, notes and viva answers for the MCA 2026–28 labs. Pick a subject.</p>
-
-    <div class="subjects">
-      <section class="subject">
-        <h2><a href="#/adbms">ADBMS <span aria-hidden="true">→</span></a></h2>
-        <p>LCA exam programs and lab practicals, each in Oracle PL/SQL and PostgreSQL, plus viva revision.</p>
-        <div class="subject-links">
-          <a class="chip" href="#/adbms">LCA programs <span>${questions.length}</span></a>
-          <a class="chip" href="#/prac">Practicals <span>${practicals.length}</span></a>
-          <a class="chip" href="#/viva">Viva <span>${vivaCount}</span></a>
-        </div>
-      </section>
-
-      <section class="subject">
-        <h2><a href="#/java">Java <span aria-hidden="true">→</span></a></h2>
-        <p>Practical assignments 1–10: ${JAVA.questions.length} questions with complete programs, notes and theory answers, plus viva revision.</p>
-        <div class="subject-links">
-          ${JAVA.assignments.map((a) => `<a class="chip" href="#/java/${a.n}" title="${esc(a.topic)}">A${a.n}</a>`).join('')}
-          <a class="chip" href="#/java/viva">Viva <span>${javaVivaItems.length}</span></a>
-        </div>
-      </section>
-    </div>`;
-  window.scrollTo(0, 0);
 }
 
 // ---------- page: list of programs (LCA or practicals) ----------
@@ -682,15 +664,33 @@ function showJavaDetail(i) {
 
 // ---------- router ----------
 
+// Header links: one per semester folder (Sem 1 … Sem 4 as they start).
+document.getElementById('nav').innerHTML = NOTES.semesters
+  .map((s) => `<a href="#/${s.id}" data-nav="${s.id}">Sem ${s.n}</a>`)
+  .join('');
+const highlightNav = (semId) =>
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === semId));
+
 function route() {
-  const [page, a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const [page, a, b] = parts;
   // Leaving a list: remember where it was scrolled to.
   if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY;
   if (app.dataset.page === 'java') state.java.scroll = window.scrollY;
+  if (app.dataset.page === 'subject') notesState.scroll[app.dataset.key] = window.scrollY;
+  studyKeys = null;
+
+  // Home, semester, subject, file, flashcard and quiz pages (browse.js, study.js).
+  if (!page || /^sem\d+$/i.test(page)) {
+    if (page) routeNotes(parts);
+    else showSemester(null);
+    highlightNav(page ? page.toLowerCase() : latestSem && latestSem.id);
+    return;
+  }
 
   // "q" -> lca, "p" -> prac; an unknown number falls back to that set's list.
   const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
-  let nav = 'adbms';
+  let nav = 'adbms'; // which lab; the header highlights its semester
   if (page === 'viva') {
     showViva('viva');
   } else if (page === 'java' && a === 'viva') {
@@ -712,11 +712,12 @@ function route() {
   } else if (key) {
     showList(key);
   } else {
-    showHome();
+    showSemester(null); // unknown route
     nav = '';
   }
 
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === nav));
+  const lab = nav && labSubject(nav);
+  highlightNav(lab ? lab.sem.id : '');
 }
 
 // Press "/" to jump to the search box.

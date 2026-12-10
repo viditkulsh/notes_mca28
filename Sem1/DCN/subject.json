@@ -1,0 +1,14 @@
+{
+  "title": "Data Communication & Networking",
+  "short": "DCN",
+  "code": "",
+  "faculty": "",
+  "order": 2,
+  "sections": {
+    "Slides": "Lecture slides",
+    "Study": "Flashcards & quizzes",
+    "NotebookLM": "NotebookLM"
+  },
+  "hide": [],
+  "links": []
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Research Methodology",
+  "short": "RM",
+  "code": "",
+  "faculty": "",
+  "order": 5,
+  "sections": {
+    "Slides": "Lecture slides",
+    "Reference": "Reference books & papers",
+    "Study": "Flashcards & quizzes",
+    "NotebookLM": "NotebookLM"
+  },
+  "hide": [],
+  "links": []
+}

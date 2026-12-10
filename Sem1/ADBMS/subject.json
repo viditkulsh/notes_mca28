@@ -1,0 +1,18 @@
+{
+  "title": "Advanced Database Management Systems",
+  "short": "ADBMS",
+  "code": "",
+  "faculty": "",
+  "order": 1,
+  "labs": "adbms",
+  "sections": {
+    "Slides": "Lecture slides",
+    "Study": "Flashcards & quizzes",
+    "NotebookLM": "NotebookLM",
+    "lca": "LCA exam programs",
+    "prac_adbms": "Lab practicals",
+    "theo_adbms": "Theory SQL"
+  },
+  "hide": ["prac_adbms/supabase", "prac_adbms/prac_notes.md", "theo_adbms/docker-compose.yml"],
+  "links": []
+}
