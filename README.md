@@ -4,7 +4,7 @@
 
 Unofficial, student-maintained notes for the MCA (2026–28 batch) at MIT World Peace University.
 
-Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**, organised like the syllabus: semester → course (code, credits, assessment) → one page per unit with its topics, notes, slides and questions. Question banks become a self-test page and timed practice papers. There are flashcards that come back for review, quizzes, the ADBMS and Java lab pages, ⌘K search through every note, and progress saved in your browser. The site is rebuilt from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**. It is organised like the syllabus: semester, then course (code, credits, marks split, outcomes), then one page per unit. Each unit page has interactive explainers (Hamming code, CRC, sliding windows, subnetting, two-phase commit and more), notes and the professors' slides in an in-page viewer. Question banks become a self-test page and timed practice papers. There are flashcards that come back for review, quizzes, the ADBMS and Java lab pages, and ⌘K search through every note. The site is rebuilt from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 These are **not** official course materials — they're personal notes, practice programs, and important questions collected by students while going through the course. Use them as a supplement to your own study, and expect the occasional mistake.
 

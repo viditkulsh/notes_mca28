@@ -130,7 +130,7 @@ async function showStudy(sem, sub, type, id, params = {}) {
     return;
   }
   if (location.hash !== shown) return;
-  document.title = `${deck.title} | ${sub.short} | MCA Notes`;
+  document.title = `${deck.title} | ${sub.short} | MCA28`;
   Progress.visit(location.hash.replace(/\?.*$/, ''), deck.title, `${sub.short} · ${type === 'quiz' ? 'Quiz' : 'Flashcards'}`);
   const ctx = { deck, key: progressKey(sem, sub, type, id), path, back: `${subHref(sem, sub)}/study`, page, startAt: Number(params.card) || 0 };
   if (type === 'quiz') runQuiz(ctx);

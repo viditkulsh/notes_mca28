@@ -119,7 +119,7 @@ function courseLines(sub) {
 
 // Where a file row goes: PDFs open in the browser's viewer, notes/programs/media in ours, the rest downloads.
 function fileLink(sem, sub, f, repo) {
-  if (VIEWABLE.has(f.kind) && sub) return { href: viewHref(sem, sub, f.p), attrs: '' };
+  if ((VIEWABLE.has(f.kind) || f.kind === 'pdf') && sub) return { href: viewHref(sem, sub, f.p), attrs: '' }; // PDFs open in the slide viewer
   if (f.kind === 'pdf') return { href: fileUrl(repo), attrs: ' target="_blank" rel="noopener"' };
   return { href: fileUrl(repo), attrs: ` download="${esc(f.name)}"` };
 }
@@ -130,7 +130,7 @@ function fileRow(sem, sub, f, repo, where = '') {
   const online = OFFICE.has(f.kind) && canViewOnline()
     ? `<a class="fextra" href="${officeUrl(repo)}" target="_blank" rel="noopener">View online</a>`
     : '';
-  return `<li class="file" data-text="${esc(`${displayName(f)} ${f.p}`.toLowerCase())}">
+  return `<li class="file" data-kind="${f.kind}" data-text="${esc(`${displayName(f)} ${f.p}`.toLowerCase())}">
       <a href="${href}"${attrs}>
         <span class="ftype">${KIND_LABEL[f.kind] || 'File'}</span>
         <span class="fmain"><span class="fname">${esc(displayName(f))}</span>${where ? `<span class="fwhere">${esc(where)}</span>` : ''}</span>
@@ -191,61 +191,116 @@ function labPath(labs) {
   return crumbPath([['Home', '#/'], [hit.sem.title, `#/${hit.sem.id}`], [hit.sub.short, subHref(hit.sem, hit.sub)]]);
 }
 
-// ---------- page: home / semester ----------
+// ---------- shared bits for course cards ----------
 
-function showSemester(semId) {
-  const sem = semById[semId] || currentSem;
-  app.dataset.page = 'semester';
-  document.title = sem ? `${sem.title} | MCA Notes` : 'MCA Notes';
-  if (!sem) {
-    app.innerHTML = '<h1>MCA Notes</h1><p class="lead">No semesters yet.</p>';
-    return;
+const liveCount = (sem) => sem.subjects.filter((s) => !s.placeholder).length;
+const fileCount = (sub) => ALL_FILES.filter((x) => x.sub === sub).length;
+
+// Share of a subject's units marked revised and questions got (0–1), for the thin progress bar.
+function progressShare(sem, sub) {
+  const total = sub.units.length + sub.qcount;
+  if (!total) return 0;
+  return (Progress.revisedCount(`unit:${sem.id}/${sub.id}/`) + Progress.gotCount(`${sem.id}/${sub.id}/`)) / total;
+}
+
+function courseCard(sem, sub, opts = {}) {
+  const c = sub.courses[0] || {};
+  const credits = sub.courses.reduce((n, x) => n + (x.credits || 0), 0);
+  const visuals = sub.units.reduce((n, u) => n + (u.visuals || []).length, 0);
+  let sum = sub.summary;
+  if (!sum) {
+    sum = sub.placeholder
+      ? (c.options && c.options.length ? `Choose one of ${c.options.length}: ${c.options.map((o) => o.title).join(', ')}.` : sem.started ? 'No material yet: add the first notes.' : 'Starts later in the programme.')
+      : [sub.units.length ? plural(sub.units.length, 'unit') : '', sub.qcount ? plural(sub.qcount, 'question') : '', fileCount(sub) ? plural(fileCount(sub), 'file') : ''].filter(Boolean).join(' · ');
   }
+  const bits = sub.placeholder ? [] : [sub.units.length ? plural(sub.units.length, 'unit') : '', visuals ? plural(visuals, 'explainer') : '', sub.qcount ? plural(sub.qcount, 'question') : ''].filter(Boolean);
+  const share = sub.placeholder ? 0 : progressShare(sem, sub);
+  return `<a class="course-card${sub.placeholder ? ' placeholder' : ''}" href="${subHref(sem, sub)}">
+      <span class="cc-top">${esc(sem.title)}${sub.codes.length ? ` · ${esc(sub.codes.join(' · '))}` : ''}${credits ? ` · ${plural(credits, 'credit')}` : ''}
+        ${sub.placeholder ? `<span class="soon-badge">${sem.started ? 'No notes yet' : 'Coming soon'}</span>` : '<span class="live">Live</span>'}</span>
+      <span class="cc-title">${esc(sub.title)}</span>
+      <span class="cc-sum">${esc(opts.short ? (bits.join(' · ') || sum) : sum)}</span>
+      ${!opts.short && bits.length ? `<span class="cc-sum">${esc(bits.join(' · '))}</span>` : ''}
+      ${share ? `<span class="cc-bar" title="${Math.round(share * 100)}% revised"><span style="width:${Math.round(share * 100)}%"></span></span>` : ''}
+      ${sub.placeholder ? '' : `<span class="cc-go">Explore ${esc(sub.short)} ↗</span>`}
+    </a>`;
+}
 
-  const row = (sub) => {
-    const c = sub.courses[0] || {};
-    const credits = sub.courses.reduce((n, x) => n + (x.credits || 0), 0);
-    const meta = [sub.codes.join(' · '), credits ? plural(credits, 'credit') : ''].filter(Boolean).join(' · ');
-    let what;
-    if (sub.placeholder) {
-      what = c.options && c.options.length ? `Choose one of ${c.options.length}` : sem.started ? 'No material yet' : 'Not started yet';
-    } else {
-      what = [sub.units.length ? plural(sub.units.length, 'unit') : '', sub.qcount ? plural(sub.qcount, 'question') : '',
-        ALL_FILES.filter((x) => x.sub === sub).length ? plural(ALL_FILES.filter((x) => x.sub === sub).length, 'file') : ''].filter(Boolean).join(' · ');
-    }
-    const prog = sub.placeholder ? '' : subjectProgress(sem, sub);
-    return `<li class="course${sub.placeholder ? ' placeholder' : ''}">
-        <a href="${subHref(sem, sub)}">
-          <span class="c-main">
-            <span class="c-title">${esc(sub.title)}</span>
-            <span class="c-meta">${esc(meta)}${meta && what ? ' · ' : ''}${esc(what)}</span>
-          </span>
-          ${prog ? `<span class="c-prog">${esc(prog)}</span>` : ''}
-        </a>
-      </li>`;
-  };
+// ---------- page: home ----------
+
+function showHome() {
+  const sem = currentSem;
+  app.dataset.page = 'home';
+  document.title = 'MCA28 · Study portal';
+  const live = sem ? sem.subjects.filter((s) => !s.placeholder) : [];
+  const totalQ = NOTES.semesters.flatMap((s) => s.subjects).reduce((n, s) => n + s.qcount, 0);
+  const totalViz = NOTES.semesters.flatMap((s) => s.subjects).reduce((n, s) => n + s.units.reduce((m, u) => m + (u.visuals || []).length, 0), 0);
+  const credits = NOTES.semesters.reduce((n, s) => n + s.credits, 0);
+  const vivaN = (window.LCA ? vivaItems.length : 0) + (window.JAVA ? javaVivaItems.length : 0);
+  const firstQ = live.find((s) => s.qcount);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   app.innerHTML = `
-    <header class="intro">
-      <p class="eyebrow">MIT-WPU · MCA 2026–28</p>
-      <h1>Study notes</h1>
-      <p class="lead">The syllabus, unit notes, question banks and practice for every semester, shared by the class.
-        Search everything with <kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>.</p>
-    </header>
+    <section class="hero">
+      <div>
+        <p class="hero-kicker">MIT-WPU <span>Cohort 2026–2028</span></p>
+        <h1>Your MCA <span class="grad">study portal</span></h1>
+        <p class="lead">Every semester's syllabus, unit notes and lecture slides, with interactive explainers for the tricky topics, question banks to test yourself and timed practice papers.</p>
+        <div class="hero-actions">
+          ${live.slice(0, 3).map((s, i) => `<a class="btn${i === 0 ? ' primary' : ''}" href="${subHref(sem, s)}">Open ${esc(s.short)}</a>`).join('')}
+          <button class="btn ghost" type="button" data-search>Search <kbd>${mac ? '⌘K' : 'Ctrl K'}</kbd></button>
+        </div>
+        <div class="stats">
+          <div><b>${credits}</b>credits</div>
+          <div><b>${live.length}</b>live courses</div>
+          <div><b>${totalViz}</b>explainers</div>
+          <div><b>${totalQ}</b>exam questions</div>
+        </div>
+      </div>
+      <div class="hero-cards">${live.slice(0, 4).map((s) => courseCard(sem, s, { short: true })).join('')}</div>
+    </section>
     ${continueLine()}
-    <nav class="subtabs semtabs" aria-label="Semester">
-      ${NOTES.semesters.map((s) => `<a href="#/${s.id}"${s === sem ? ' aria-current="page"' : ''}>Sem ${s.n}</a>`).join('')}
-    </nav>
-    <p class="sem-meta">${esc(sem.title)}${sem.credits ? ` · ${sem.credits} credits` : ''}${sem.started ? '' : ' · starts later'}</p>
-    <ol class="courses">${sem.subjects.map(row).join('')}</ol>
+    <div class="section-head"><h2>${esc(sem ? sem.title : 'Courses')} courses</h2><p>${sem ? `${sem.credits} credits · ${plural(liveCount(sem), 'course')} with notes` : ''}</p></div>
+    <div class="course-grid">${sem ? sem.subjects.map((s) => courseCard(sem, s)).join('') : ''}</div>
+
+    <div class="section-head"><h2>Exam prep</h2><p>Practise across every subject</p></div>
+    <div class="prep-grid">
+      ${firstQ ? `<a class="prep" href="${subHref(sem, firstQ)}/questions"><i>?</i><b>Question banks</b><span>${totalQ} questions with model answers. Test yourself, then open the answer.</span></a>` : ''}
+      ${firstQ ? `<a class="prep" href="${subHref(sem, firstQ)}/paper"><i>⏱</i><b>Practice papers</b><span>A timed paper from the question banks, marked by you.</span></a>` : ''}
+      <a class="prep" href="${live.find((s) => s.labs) ? `${subHref(sem, live.find((s) => s.labs))}/study` : '#/'}"><i>▣</i><b>Flashcards</b><span>${vivaN} viva cards plus subject decks that come back when they're due.</span></a>
+      <a class="prep" href="#/curriculum"><i>☰</i><b>Curriculum</b><span>All four semesters: courses, credits, assessment and electives.</span></a>
+    </div>
     ${NOTES.common.length ? `
       <section class="common">
         <h2>Course documents</h2>
-        ${treeHtml(null, null, NOTES.common, '', 'common')}
+        <div class="fsec">${treeHtml(null, null, NOTES.common, '', 'common')}</div>
       </section>` : ''}`;
+  app.querySelector('[data-search]').addEventListener('click', () => Search.open());
   bindFolders('common');
   window.scrollTo(0, 0);
 }
+
+// ---------- page: curriculum (all semesters) ----------
+
+function showCurriculum(semId) {
+  const sem = semById[semId] || currentSem;
+  app.dataset.page = 'curriculum';
+  document.title = `Curriculum · ${sem ? sem.title : ''} | MCA28`;
+  app.innerHTML = `
+    ${crumbPath([['Home', '#/'], ['Curriculum', '']])}
+    <header class="page-head">
+      <p class="eyebrow">Programme structure</p>
+      <h1>Curriculum</h1>
+      <p class="lead">${NOTES.semesters.reduce((n, s) => n + s.credits, 0)} credits over four semesters, from the approved syllabus (batch 2026–28).</p>
+    </header>
+    <nav class="semtabs" aria-label="Semester">${NOTES.semesters.map((s) => `<a href="#/${s.id}"${s === sem ? ' aria-current="page"' : ''}>Semester ${s.n}</a>`).join('')}</nav>
+    <div class="section-head"><h2>${esc(sem.title)}</h2><p>${sem.credits} credits${sem.started ? ` · ${plural(liveCount(sem), 'course')} with notes` : ' · starts later'}</p></div>
+    <div class="course-grid">${sem.subjects.map((s) => courseCard(sem, s)).join('')}</div>`;
+  window.scrollTo(0, 0);
+}
+
+// Kept for older links (#/sem1 shows that semester's courses).
+const showSemester = (semId) => showCurriculum(semId);
 
 // ---------- page: subject overview ----------
 
@@ -253,80 +308,74 @@ function showSubject(sem, sub) {
   const key = `${sem.id}/${sub.id}`;
   app.dataset.page = 'subject';
   app.dataset.key = key;
-  document.title = `${sub.short} | ${sem.title} | MCA Notes`;
+  document.title = `${sub.title} | MCA28`;
 
+  const theory = sub.courses.find((c) => !/^Lab on /.test(c.title)) || sub.courses[0] || {};
+  const labs = sub.courses.filter((c) => c !== theory);
   const nlm = sub.links.filter((l) => l.type === 'notebooklm');
   const other = sub.links.filter((l) => l.type !== 'notebooklm');
-  const nFiles = ALL_FILES.filter((x) => x.sub === sub).length;
+  const nFiles = fileCount(sub);
   const decks = sub.study.length + (vivaDeck(sub) ? 1 : 0);
-  const options = (sub.courses[0] && sub.courses[0].options) || [];
+  const options = theory.options || [];
+  const assess = (c) => (c.assessment ? Object.entries(c.assessment) : []);
+  const assessHtml = (c) => {
+    const a = assess(c);
+    if (!a.length) return '';
+    return `<dl class="assess">${a.map(([k, v]) => `<div><dt>${k}</dt><dd>${v} <small>marks</small></dd></div>`).join('')}
+      <div class="total"><dt>Total</dt><dd>${a.reduce((n, [, v]) => n + v, 0)} <small>marks</small></dd></div></dl>`;
+  };
+  const quick = [];
+  if (sub.qcount) quick.push([`${subHref(sem, sub)}/questions`, 'Question bank', sub.qcount]);
+  if (sub.qcount) quick.push([`${subHref(sem, sub)}/paper`, 'Practice paper', '']);
+  if (decks) quick.push([`${subHref(sem, sub)}/study`, 'Flashcards & quizzes', decks]);
+  labLinks(sub).forEach(([label, href, note]) => quick.push([href, label, '']));
+  if (nFiles) quick.push([`${subHref(sem, sub)}/library`, 'Library', nFiles]);
 
-  const unitRow = (u) => {
+  const unitCard = (u) => {
     const revised = Progress.isRevised(`unit:${key}/${u.n}`);
-    return `<li>
-        <a href="${subHref(sem, sub)}/unit/${u.n}">
-          <span class="u-n">${u.n}</span>
-          <span class="u-main">
-            <span class="u-title">${esc(u.title)}</span>
-            <span class="u-topics">${esc(u.topics.join(', '))}</span>
-          </span>
-          <span class="u-state">${revised ? '<span class="done" title="Revised">✓</span>' : ''}${u.questions ? plural(u.questions, 'question') : ''}</span>
-        </a>
-      </li>`;
+    const v = (u.visuals || []).length;
+    return `<a class="unit-card" href="${subHref(sem, sub)}/unit/${u.n}">
+        <span class="uc-n">Unit ${u.n}${u.sessions ? ` · ${u.sessions} sessions` : ''}</span>
+        <span class="uc-title">${esc(u.title)}</span>
+        <span class="uc-topics">${esc(u.topics.join(', '))}</span>
+        <span class="uc-meta">${v ? `<span class="v">${plural(v, 'explainer')}</span>` : ''}${u.questions ? `<span>${plural(u.questions, 'question')}</span>` : ''}${u.notes ? '<span>notes</span>' : ''}${revised ? '<span class="d">✓ revised</span>' : ''}</span>
+      </a>`;
   };
 
-  const practice = [];
-  if (sub.qcount) {
-    const got = Progress.gotCount(`${key}/`);
-    practice.push(['Questions', `${subHref(sem, sub)}/questions`, `${sub.qcount} from ${plural(sub.banks.length, 'question bank')}${got ? ` · ${got} got` : ''}`]);
-    practice.push(['Practice paper', `${subHref(sem, sub)}/paper`, 'A timed paper drawn from the question banks']);
-  }
-  if (decks) practice.push(['Flashcards & quizzes', `${subHref(sem, sub)}/study`, [sub.counts.cards + (vivaDeck(sub) ? 1 : 0) ? plural(sub.counts.cards + (vivaDeck(sub) ? 1 : 0), 'deck') : '', sub.counts.quiz ? plural(sub.counts.quiz, 'quiz', 'quizzes') : ''].filter(Boolean).join(' · ')]);
-  practice.push(...labLinks(sub));
-  const linkList = (items) => `<ul class="plain-links">${items.map(([label, href, note]) =>
-    `<li><a href="${href}">${esc(label)}</a>${note ? `<span>${esc(note)}</span>` : ''}</li>`).join('')}</ul>`;
-
   app.innerHTML = `
-    ${crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, '']])}
+    ${crumbPath([[sem.title, `#/${sem.id}`], [sub.title, '']])}
     <header class="page-head">
-      <p class="eyebrow">${esc(sem.title)}${sub.faculty ? ` · ${esc(sub.faculty)}` : ''}</p>
       <h1>${esc(sub.title)}</h1>
-      ${courseLines(sub)}
-    </header>
-    ${nlm.length || other.length ? `
-      <div class="links">
+      ${sub.summary ? `<p class="lead">${esc(sub.summary)}</p>` : ''}
+      <div class="chip-row">
+        ${sub.codes.map((c) => `<span class="tag-chip">${esc(c)}</span>`).join('')}
+        ${theory.type ? `<span class="tag-chip">${esc(theory.type)}</span>` : ''}
+        ${theory.credits ? `<span class="tag-chip">${plural(theory.credits, 'credit')}</span>` : ''}
+        ${theory.hours ? `<span class="tag-chip">${esc(theory.hours)}</span>` : ''}
+        ${sub.faculty ? `<span class="tag-chip">${esc(sub.faculty)}</span>` : ''}
+        ${sub.placeholder ? `<span class="soon-badge">${sem.started ? 'No notes yet' : 'Coming soon'}</span>` : '<span class="live">Live</span>'}
+      </div>
+      ${assessHtml(theory)}
+      ${labs.map((c) => `<p class="assess-label"><b>${esc(c.title)}</b> · ${esc(c.code)} · ${plural(c.credits, 'credit')} · ${esc(c.hours)}</p>${assessHtml(c)}`).join('')}
+      ${nlm.length || other.length ? `<div class="links">
         ${nlm.map((l) => `<a class="btn nlm" href="${esc(l.url)}" target="_blank" rel="noopener">Open in NotebookLM: ${esc(l.title)} ↗</a>`).join('')}
-        ${other.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>`).join('')}
-      </div>` : ''}
+        ${other.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a>`).join('')}</div>` : ''}
+    </header>
+
+    ${theory.outcomes && theory.outcomes.length ? `<section><h2>Course outcomes</h2><ol class="outcomes">${theory.outcomes.map((o) => `<li>${esc(o)}</li>`).join('')}</ol></section>` : ''}
+    ${quick.length ? `<div class="quick">${quick.map(([h, l, n]) => `<a href="${h}">${esc(l)}${n ? ` <span>${n}</span>` : ''}</a>`).join('')}</div>` : ''}
+
+    ${sub.featured && Viz.has(sub.featured) ? '<section class="featured" id="featured"></section>' : ''}
 
     ${options.length ? `
-      <section>
-        <h2>Choose one</h2>
-        <ul class="plain-links">${options.map((o) => `<li>${esc(o.title)}<span>${esc(o.code)}</span></li>`).join('')}</ul>
-      </section>` : ''}
+      <section><h2>Choose one</h2>
+        <ul class="plain-links">${options.map((o) => `<li>${esc(o.title)}<span>${esc(o.code)}</span></li>`).join('')}</ul></section>` : ''}
 
-    ${sub.units.length ? `
-      <section>
-        <h2>Units</h2>
-        <ol class="units">${sub.units.map(unitRow).join('')}</ol>
-      </section>` : ''}
-
-    ${practice.length ? `<section><h2>Practice</h2>${linkList(practice)}</section>` : ''}
-
-    ${nFiles && sub.units.length ? `
-      <section>
-        <h2>Library</h2>
-        ${linkList([['All files', `${subHref(sem, sub)}/library`, countsText(sub.counts) || plural(nFiles, 'file')]])}
-      </section>` : ''}
+    ${sub.units.length ? `<section><h2>Units</h2><div class="unit-grid">${sub.units.map(unitCard).join('')}</div></section>` : ''}
 
     ${nFiles && !sub.units.length ? `
-      <section>
-        <h2>Files</h2>
-        ${sub.sections.map((sec) => `
-          <section class="fsec">
-            <h3>${esc(sec.title)}</h3>
-            ${treeHtml(sem, sub, sec.tree, sec.id ? `${sec.id}/` : '', key)}
-          </section>`).join('')}
+      <section><h2>Files</h2>
+        ${sub.sections.map((sec) => `<section class="fsec"><h3>${esc(sec.title)}</h3>${treeHtml(sem, sub, sec.tree, sec.id ? `${sec.id}/` : '', key)}</section>`).join('')}
       </section>` : ''}
 
     ${sub.placeholder ? `
@@ -334,6 +383,8 @@ function showSubject(sem, sub) {
         ${sub.codes.length ? `<code>"codes": ["${esc(sub.codes[0])}"]</code> in its <code>subject.json</code>` : 'this course'} is added.
         <a href="${REPO_URL}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">How to add notes</a>.</p>` : ''}`;
 
+  const feat = document.getElementById('featured');
+  if (feat) Viz.mount(feat, sub.featured);
   bindFolders(key);
   window.scrollTo(0, notesState.scroll[key] || 0);
 }
@@ -344,7 +395,7 @@ function showLibrary(sem, sub) {
   const key = `${sem.id}/${sub.id}/library`;
   app.dataset.page = 'library';
   app.dataset.key = key;
-  document.title = `Library | ${sub.short} | MCA Notes`;
+  document.title = `Library | ${sub.short} | MCA28`;
   const nFiles = ALL_FILES.filter((x) => x.sub === sub).length;
 
   app.innerHTML = `
@@ -391,7 +442,7 @@ function showLibrary(sem, sub) {
 
 function showStudyList(sem, sub) {
   app.dataset.page = 'studylist';
-  document.title = `Flashcards & quizzes | ${sub.short} | MCA Notes`;
+  document.title = `Flashcards & quizzes | ${sub.short} | MCA28`;
   const items = studyItems(sem, sub);
   const groups = new Map();
   items.forEach((it) => {
@@ -422,7 +473,9 @@ const LIBS = {
   marked: ['https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', 'sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi'],
   purify: ['https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js', 'sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a'],
   mermaid: ['https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js', 'sha384-WmdflGW9aGfoBdHc4rRyWzYuAjEmDwMdGdiPNacbwfGKxBW/SO6guzuQ76qjnSlr'],
+  pdfjs: ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'],
 };
+const PDF_WORKER = ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2'];
 const libLoads = {};
 function loadLib(name) {
   if (!libLoads[name]) {
@@ -459,9 +512,9 @@ async function fetchText(repo) {
 function routeNotes(parts, params) {
   const [semId, subId, mode, ...rest] = parts;
   const sem = semById[semId];
-  if (!sem) return showSemester(null);
+  if (!sem) return showHome();
   const sub = subId && findSubject(semId, subId);
-  if (!sub) return showSemester(semId);
+  if (!sub) return showCurriculum(semId);
   let p = '';
   try { p = rest.map(decodeURIComponent).join('/'); } catch (e) { /* bad URL: fall through */ }
   if (mode === 'f' && p) return showFile(sem, sub, p, params);

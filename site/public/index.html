@@ -3,23 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MCA Notes</title>
-  <meta name="description" content="Study notes for MCA 2026–28 at MIT-WPU, semester by semester: the syllabus, unit notes, question banks with self-test, practice papers, lab programs, flashcards and quizzes.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4e8c'/%3E%3Cpath d='M8 8.5c3-.9 5.7-.6 8 1 2.3-1.6 5-1.9 8-1V24c-3-.9-5.7-.6-8 1-2.3-1.6-5-1.9-8-1z' fill='none' stroke='%23fbf8f1' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M16 9.5V25' stroke='%23fbf8f1' stroke-width='1.8'/%3E%3C/svg%3E">
+  <title>MCA28 · Study portal</title>
+  <meta name="description" content="Study portal for MCA 2026–28 at MIT-WPU: the syllabus, unit notes with interactive explainers, question banks with self-test, practice papers, lecture slides, lab programs, flashcards and quizzes.">
+  <meta name="theme-color" content="#070b16">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M12 10l-5 6 5 6M20 10l5 6-5 6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <script>
-    // Apply the saved theme before the page paints (no flash of the wrong colours).
-    try { const t = localStorage.getItem('mca:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    // Apply the saved theme before the page paints (dark is the default).
+    try { if (localStorage.getItem('mca:theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="top-in">
-      <a class="brand" href="#/">MCA <span>Notes</span></a>
-      <nav id="nav" aria-label="Semesters"></nav>
+      <a class="brand" href="#/"><span class="logo" aria-hidden="true">&lt;/&gt;</span><span class="brand-text">MCA<span>28</span></span></a>
+      <nav id="nav" aria-label="Courses"></nav>
       <div class="top-tools">
-        <button class="search-btn" id="search-open" type="button" aria-label="Search the notes"><span class="search-word">Search</span> <kbd>⌘K</kbd></button>
-        <button class="theme-btn" id="theme" type="button" aria-label="Theme">◐</button>
+        <button class="search-btn" id="search-open" type="button" aria-label="Search the notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="search-word">Search notes</span> <kbd>⌘K</kbd></button>
+        <button class="theme-btn" id="theme" type="button" aria-label="Theme">☾</button>
       </div>
     </div>
   </header>
@@ -27,7 +31,7 @@
   <main id="app" class="wrap"></main>
 
   <footer class="wrap">
-    <p>Shared by MCA 2026–28 students: professors' material plus our own notes and programs. Check them against your class notes before an exam.</p>
+    <p>Made by MCA 2026–28 students: professors' material plus our own notes, programs and explainers. Check them against your class notes before an exam.</p>
     <p><a href="#/progress">Your progress</a> · <a href="https://github.com/viditkulsh/notes_mca28/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Add or fix notes</a></p>
   </footer>
 
@@ -35,6 +39,9 @@
   <script src="mdutil.js"></script>
   <script src="progress.js"></script>
   <script src="browse.js"></script>
+  <script src="viz-core.js"></script>
+  <script src="viz-dcn.js"></script>
+  <script src="viz-more.js"></script>
   <script src="reader.js"></script>
   <script src="practice.js"></script>
   <script src="study.js"></script>

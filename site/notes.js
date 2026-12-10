@@ -358,6 +358,7 @@ function courseInfo(c) {
     scheme: c.scheme || '',
     assessment: (curriculum.schemes || {})[c.scheme] || null,
     options: c.elective ? (curriculum.electives || {})[c.elective] || [] : undefined,
+    outcomes: c.outcomes || [],
   };
 }
 
@@ -484,7 +485,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     const related = files
       .filter((f) => f.p !== notesPath && f.kind !== 'code' && f.kind !== 'other' && matches(f.p))
       .map((f) => f.p);
-    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], notes: hasNotes ? notesPath : '', related, questions: 0 };
+    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], visuals: u.visuals || [], notes: hasNotes ? notesPath : '', related, questions: 0 };
   });
 
   // Question banks → public/study/<sem>/<subject>/questions.json
@@ -549,6 +550,8 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     courses: courses.map(courseInfo),
     faculty: meta.faculty || '',
     about: meta.about || '',
+    summary: meta.summary || (courses.find((c) => c.summary) || {}).summary || '',
+    featured: meta.featured || (courses.find((c) => c.featured) || {}).featured || '',
     labs: meta.labs || '',
     order: courses.length ? courses[0].index : (Number.isFinite(meta.order) ? meta.order : 50) + 100,
     links: readLinks(meta.links, metaFile),
@@ -584,7 +587,9 @@ function placeholderSubject(c, semId) {
     counts: {},
     sections: [],
     study: [],
-    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], notes: '', related: [], questions: 0 })),
+    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], visuals: u.visuals || [], notes: '', related: [], questions: 0 })),
+    summary: c.summary || '',
+    featured: c.featured || '',
     banks: [],
     qcount: 0,
     placeholder: true,

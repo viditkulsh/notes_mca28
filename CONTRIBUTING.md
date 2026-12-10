@@ -40,7 +40,7 @@ Common/                     documents for the whole course: the syllabus PDF and
 - Every top-level folder inside a subject becomes a section of its Library page. Files lying directly in the subject folder are listed under "General".
 - **Slides and files show up on their unit's page by themselves** when the name or folder mentions the unit: `Unit 2 Lit Review.pdf`, `Slides/Unit 1/…`, `Module - 2 - Part 1.pdf`.
 - **Name files so they make sense in a list**, e.g. `Unit 2 - Normalization.pdf`, not `IMG_2041.pdf`. On the site, underscores become spaces and the extension is hidden.
-- **Markdown (`.md`) is best for written notes.** It shows as a formatted page with working tables, code and Mermaid diagrams. PDFs open in the browser, and PPTX and DOCX files can be downloaded.
+- **Markdown (`.md`) is best for written notes.** It shows as a formatted page with working tables, code, Mermaid diagrams, explainers and step-by-step examples. PDF slides open in the site's slide viewer, and PPTX and DOCX files can be downloaded.
 - **Keep each file under 50 MB.** GitHub refuses anything over 100 MB. Compress big PDFs first (any "compress PDF" tool works), or put the file on Google Drive and add a link instead (see below).
 - **Check for personal details** before uploading: phone numbers, PRNs and other people's submissions.
 - Please don't upload copyrighted material such as textbook scans.
@@ -57,6 +57,53 @@ Sem1/DCN/Units/unit-2.md
 - Use `##` for the main topics: they become the page's "On this page" list.
 - **From NotebookLM:** paste the study guide or briefing doc for that unit straight in.
 - Keep one unit per file. Long material is easier to revise in short pages.
+
+## Interactive explainers and worked examples
+
+Unit pages have a **Visualise it** section of interactive explainers, for example the OSI layer explorer, Hamming code, CRC long division, sliding-window timelines, a subnet calculator, two-phase commit and Python slicing. Which ones a unit shows is set by `visuals` on that unit in `Common/curriculum.json`; `featured` on a course picks the one shown on its overview page.
+
+You can also drop any explainer into a Markdown note:
+
+````md
+```visual
+crc
+```
+````
+
+These are the explainers that exist so far:
+
+| Name | What it explains |
+| --- | --- |
+| `osi` | OSI vs TCP/IP layers, data units, protocols and devices |
+| `capacity` | Nyquist and Shannon capacity |
+| `parity` | VRC and LRC |
+| `hamming` | Hamming code |
+| `crc` | CRC long division |
+| `checksum` | One's-complement checksum |
+| `arq` | Stop-and-Wait, Go-Back-N and Selective Repeat |
+| `aloha` | Pure and slotted ALOHA |
+| `subnet` | IPv4 subnetting |
+| `handshake` | TCP connection set-up and close |
+| `partitioning` | I/O parallelism |
+| `twopc` | Two-phase commit |
+| `exceptions` | try/catch/finally flow |
+| `threads` | Thread life cycle |
+| `slicing` | Python list slicing |
+| `aliasing` | Names, objects and mutability |
+| `research` | The research process |
+
+New explainers are small JavaScript files in `site/public/viz-*.js`.
+
+**Worked numericals step by step.** Put the steps in a `steps` block. Each `##` line starts a step, and readers reveal one step at a time:
+
+````md
+```steps
+## Count the ones
+1011001 has four 1s, which is already even.
+## Add the parity bit
+Even parity → append 0 → send 10110010.
+```
+````
 
 ## Question banks (self-test)
 
