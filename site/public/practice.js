@@ -73,7 +73,7 @@ async function showQuestions(sem, sub, params = {}) {
   const base = subHref(sem, sub);
   app.dataset.page = 'questions';
   readerDoc = null;
-  document.title = `Questions | ${sub.short} | MCA Notes`;
+  document.title = `Questions | ${sub.short} | MCA28`;
   const shown = location.hash;
   app.innerHTML = readerShell(sem, sub, 'questions', `${crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, base], ['Questions', '']])}<p class="note-loading">Loading…</p>`);
 
@@ -218,7 +218,7 @@ async function showPaper(sem, sub) {
   const key = `paper:${sem.id}/${sub.id}`;
   app.dataset.page = 'paper';
   readerDoc = null;
-  document.title = `Practice paper | ${sub.short} | MCA Notes`;
+  document.title = `Practice paper | ${sub.short} | MCA28`;
   const crumbs = crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, base], ['Practice paper', '']]);
   const shown = location.hash;
   app.innerHTML = readerShell(sem, sub, 'paper', `${crumbs}<p class="note-loading">Loading…</p>`);

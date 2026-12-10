@@ -1,9 +1,11 @@
 # MCA Notes website (fugdi.vercel.app)
 
-A calm, syllabus-shaped study site for every semester ("paper & ink": serif reading text, one accent colour, a night-reading mode):
+A syllabus-shaped study portal for every semester: a dark indigo/cyan look by default, with a light mode.
 
 - **Syllabus:** semesters and courses come from `Common/curriculum.json` (codes, credits, hours, assessment marks, units), transcribed from the syllabus PDF. Courses without a folder yet are listed as placeholders.
 - **Subjects and units:** a short overview per subject (one meta line, the units, practice links), one page per unit (topics, `Units/unit-N.md` notes, its questions, decks and slides), and a Library page with every file.
+- **Explainers:** interactive diagrams per unit (`viz-core.js` framework, `viz-dcn.js` for networks, `viz-more.js` for databases, Java, Python and research). Units list theirs under `visuals` in `curriculum.json`, and notes embed them with a ```` ```visual ```` block. ```` ```steps ```` blocks become step-by-step worked examples.
+- **Slides:** PDFs open in an in-page slide viewer (pdf.js from jsDelivr, loaded on demand). Pages are drawn as you scroll, and unit pages show first-page thumbnails.
 - **Reading:** notes in a three-column layout (subject contents · text · "On this page" with scroll-spy). Long notes are read one part at a time. Markdown is rendered with tables, code, Mermaid and working "Contents" links. PDFs open in the browser, programs are highlighted with Copy / Download, and audio plays inline.
 - **Self-test:** question banks (`*_Ans.md` …) are split into questions. There is a Questions page (answers hidden until opened, "Got it", unit / bank filters, print questions or print with answers) and timed practice papers with self-marking.
 - **Study:** flashcard decks (`*.cards.md`, `*.cards.csv`) with review boxes ("due today"), quizzes (`*.quiz.md`), and the ADBMS and Java viva banks as decks.
@@ -52,8 +54,11 @@ mitwpu-mca28/
         ├── index.html, style.css
         ├── mdutil.js             ← heading ids and note parts, shared by notes.js and the browser
         ├── progress.js           ← progress store (localStorage), "continue", #/progress page
-        ├── browse.js             ← home / semester, subject overview, library, flashcard list
-        ├── reader.js             ← reader layout, unit pages, notes (parts, "On this page"), file viewer
+        ├── browse.js             ← home, curriculum, subject overview, library, flashcard list
+        ├── viz-core.js           ← explainer framework (tabs, steppers, bit cells) and ```visual / ```steps blocks
+        ├── viz-dcn.js            ← OSI, capacity, parity, Hamming, CRC, checksum, ARQ, ALOHA, subnet, TCP handshake
+        ├── viz-more.js           ← partitioning, 2PC, exceptions, threads, slicing, aliasing, research process
+        ├── reader.js             ← reader layout, unit pages, notes (parts, "On this page"), slide viewer, file viewer
         ├── practice.js           ← Questions page (self-test, print) and practice papers
         ├── study.js              ← flashcard (review boxes) and quiz players
         ├── search.js             ← the ⌘K search overlay
@@ -141,7 +146,7 @@ The Vercel project builds from the **repository root**: `vercel.json` sits there
 ## Pages
 
 - **Class notes:**
-  - `#/` shows the latest started semester's courses (and a "Continue" line). `#/sem2` shows another semester, including ones that have not started.
+  - `#/` is the home page: the current semester's courses, exam prep and a "Continue" link. `#/curriculum` and `#/sem2` list a semester's courses, including semesters that have not started.
   - `#/sem1/dcn` is the subject overview: syllabus line, units, practice, library.
   - `#/sem1/dcn/unit/2` is one unit.
   - `#/sem1/dcn/library` lists every file, with a filter.

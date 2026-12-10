@@ -671,35 +671,35 @@ function showJavaDetail(i) {
 document.getElementById('search-open').addEventListener('click', () => Search.open());
 document.getElementById('search-open').querySelector('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 
-// Theme: Auto (follows the device) → Light → Dark; the <head> script applies the saved choice before paint.
-const THEMES = { auto: ['◐', 'Theme: follows your device'], light: ['☀', 'Theme: light'], dark: ['☾', 'Theme: night reading'] };
+// Theme: dark by default, light on request; the <head> script applies the saved choice before paint.
 const themeBtn = document.getElementById('theme');
 function applyTheme(t) {
-  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  if (t === 'light') document.documentElement.dataset.theme = 'light';
   else delete document.documentElement.dataset.theme;
-  const [icon, label] = THEMES[t] || THEMES.auto;
-  themeBtn.textContent = icon;
-  themeBtn.title = `${label} (click to change)`;
+  themeBtn.textContent = t === 'light' ? '☀' : '☾';
+  const label = t === 'light' ? 'Light theme (switch to dark)' : 'Dark theme (switch to light)';
+  themeBtn.title = label;
   themeBtn.setAttribute('aria-label', label);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f5f7fc' : '#070b16');
 }
-let theme = 'auto';
-try { theme = localStorage.getItem('mca:theme') || 'auto'; } catch (e) { /* storage blocked */ }
+let theme = 'dark';
+try { theme = localStorage.getItem('mca:theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* storage blocked */ }
 applyTheme(theme);
 themeBtn.addEventListener('click', () => {
-  const order = Object.keys(THEMES);
-  theme = order[(order.indexOf(theme) + 1) % order.length];
+  theme = theme === 'light' ? 'dark' : 'light';
   try { localStorage.setItem('mca:theme', theme); } catch (e) { /* storage blocked */ }
   applyTheme(theme);
 });
 
 // ---------- router ----------
 
-// Header links: one per semester (Sem 1 … Sem 4, from the syllabus).
-document.getElementById('nav').innerHTML = NOTES.semesters
-  .map((s) => `<a href="#/${s.id}" data-nav="${s.id}">Sem ${s.n}</a>`)
-  .join('');
-const highlightNav = (semId) =>
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === semId));
+// Header links: the current semester's courses that have material, then Curriculum.
+document.getElementById('nav').innerHTML = (currentSem ? currentSem.subjects.filter((s) => !s.placeholder) : [])
+  .map((s) => `<a class="course-link" href="${subHref(currentSem, s)}" data-nav="${currentSem.id}/${s.id}"><span class="dot" aria-hidden="true"></span>${esc(s.short)}</a>`)
+  .join('') + '<a href="#/curriculum" data-nav="curriculum">Curriculum</a>';
+// key: "sem1/dcn", "curriculum" or "" (nothing highlighted)
+const highlightNav = (key) =>
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', !!key && link.dataset.nav === key));
 
 function route() {
   const [pathPart, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -720,12 +720,18 @@ function route() {
     highlightNav('');
     return;
   }
+  if (page === 'curriculum') {
+    showCurriculum(a);
+    highlightNav('curriculum');
+    return;
+  }
 
   // Home, semester, subject, unit, note, practice, flashcard and quiz pages.
   if (!page || /^sem\d+$/i.test(page)) {
-    if (page) routeNotes(parts, params);
-    else showSemester(null);
-    highlightNav(page ? page.toLowerCase() : currentSem && currentSem.id);
+    if (page && a) routeNotes(parts, params);
+    else if (page) showCurriculum(page.toLowerCase());
+    else showHome();
+    highlightNav(page && a ? `${page.toLowerCase()}/${a}` : page ? 'curriculum' : '');
     return;
   }
 
@@ -753,12 +759,12 @@ function route() {
   } else if (key) {
     showList(key);
   } else {
-    showSemester(null); // unknown route
+    showHome(); // unknown route
     nav = '';
   }
 
   const lab = nav && labSubject(nav);
-  highlightNav(lab ? lab.sem.id : '');
+  highlightNav(lab ? `${lab.sem.id}/${lab.sub.id}` : '');
 }
 
 // Press "/" to jump to the page's own search box, or open the site search.

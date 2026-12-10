@@ -81,10 +81,7 @@ function resolvePath(dir, rel) {
 }
 
 const LANG = { java: 'java', sql: 'sql', plsql: 'sql', postgresql: 'sql', postgres: 'sql', python: 'python', py: 'python' };
-const isDark = () => {
-  const t = document.documentElement.dataset.theme;
-  return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-};
+const isDark = () => document.documentElement.dataset.theme !== 'light';
 
 // After rendering Markdown: heading ids, site links, images, highlighting, scrolling tables, Mermaid.
 // opts.slugs: the heading ids computed from the source (MD.scanHeadings), so they match the build's search links.
@@ -164,6 +161,146 @@ async function enhanceNote(el, repo, opts = {}) {
       diagrams.forEach((d) => d.classList.add('mermaid-failed')); // shows the diagram source instead
     }
   }
+
+  // ```visual and ```steps blocks become interactive explainers and step-by-step worked examples.
+  await enhanceBlocks(el);
+
+  // Long comparison tables get a filter box.
+  el.querySelectorAll('.table').forEach((wrap) => {
+    const rows = [...wrap.querySelectorAll('tbody tr')];
+    if (rows.length < 8 || wrap.previousElementSibling?.classList.contains('table-filter')) return;
+    const box = document.createElement('div');
+    box.className = 'table-filter';
+    box.innerHTML = '<input type="search" placeholder="Filter rows…" aria-label="Filter table rows">';
+    wrap.before(box);
+    box.querySelector('input').addEventListener('input', (e) => {
+      const w = words(e.target.value);
+      rows.forEach((r) => (r.hidden = !w.every((t) => r.textContent.toLowerCase().includes(t))));
+    });
+  });
+}
+
+// ---------- PDF slides (pdf.js, loaded on demand) ----------
+
+let pdfjsReady = null;
+function loadPdfjs() {
+  if (!pdfjsReady) {
+    pdfjsReady = loadLib('pdfjs').then(async () => {
+      // A cross-origin worker can't start directly, so load it (integrity-checked) into a blob URL.
+      const res = await fetch(PDF_WORKER[0], { integrity: PDF_WORKER[1] });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));
+      return pdfjsLib;
+    }).catch((e) => { pdfjsReady = null; throw e; });
+  }
+  return pdfjsReady;
+}
+const pdfDocs = new Map();
+function openPdf(url) {
+  if (!pdfDocs.has(url)) {
+    pdfDocs.set(url, loadPdfjs().then((lib) => lib.getDocument({ url, disableAutoFetch: true }).promise).catch((e) => { pdfDocs.delete(url); throw e; }));
+  }
+  return pdfDocs.get(url);
+}
+async function renderPage(doc, n, canvas, cssWidth) {
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const scale = (cssWidth * Math.min(window.devicePixelRatio || 1, 2)) / base.width;
+  const vp = page.getViewport({ scale });
+  canvas.width = vp.width;
+  canvas.height = vp.height;
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+  return base;
+}
+
+// Slide-deck cards with a first-page thumbnail, drawn when they scroll into view.
+function deckCards(sem, sub, items) {
+  return `<div class="deck-grid">${items.map((x) => `
+      <a class="deck" href="${fileLink(sem, sub, x.f, x.repo).href}"${x.f.kind === 'pdf' ? '' : fileLink(sem, sub, x.f, x.repo).attrs}>
+        <span class="deck-thumb" ${x.f.kind === 'pdf' ? `data-pdf="${esc(fileUrl(x.repo))}"` : ''}>${x.f.kind === 'pdf' ? 'Loading preview…' : KIND_LABEL[x.f.kind]}</span>
+        <b>${esc(displayName(x.f))}</b><span>${KIND_LABEL[x.f.kind]} · ${fmtSize(x.f.size)}</span>
+      </a>`).join('')}</div>`;
+}
+function drawDeckThumbs(root) {
+  const thumbs = [...root.querySelectorAll('.deck-thumb[data-pdf]')];
+  if (!thumbs.length) return;
+  const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const el = en.target;
+    openPdf(el.dataset.pdf).then(async (doc) => {
+      const canvas = document.createElement('canvas');
+      await renderPage(doc, 1, canvas, 360);
+      el.textContent = '';
+      el.append(canvas);
+      const meta = el.parentElement.querySelector('span:last-child');
+      if (meta && !meta.dataset.pages) { meta.dataset.pages = doc.numPages; meta.textContent += ` · ${doc.numPages} pages`; }
+    }).catch(() => { el.textContent = 'Preview unavailable'; });
+  }), { rootMargin: '200px' });
+  thumbs.forEach((t) => io.observe(t));
+}
+
+function showPdf(sem, sub, item, crumbs) {
+  const { f, repo, sec } = item;
+  const url = fileUrl(repo);
+  const shown = location.hash;
+  app.innerHTML = readerShell(sem, sub, 'library', `
+    ${crumbs}
+    <header class="page-head">
+      <p class="eyebrow">${esc(sub.short)} · ${esc(sec.title)}</p>
+      <h1>${esc(displayName(f))}</h1>
+      <p class="file-meta"><span id="pdf-pages">${fmtSize(f.size)}</span><a href="${url}" target="_blank" rel="noopener">Open original ↗</a><a href="${url}" download="${esc(f.name)}">Download</a></p>
+    </header>
+    <div class="slides-bar">
+      <button class="btn" data-a="prev">‹ Previous</button>
+      <label>Page <input id="pdf-page" value="1" inputmode="numeric"> <span id="pdf-total">/ …</span></label>
+      <button class="btn" data-a="next">Next ›</button>
+      <span class="grow"></span>
+    </div>
+    <div class="slides" id="slides"><p class="note-loading">Loading slides…</p></div>`);
+  window.scrollTo(0, 0);
+  Progress.visit(location.hash, displayName(f), `${sub.short} · slides`);
+
+  openPdf(url).then(async (doc) => {
+    if (location.hash !== shown) return;
+    const box = document.getElementById('slides');
+    const first = await doc.getPage(1);
+    const vp1 = first.getViewport({ scale: 1 });
+    const ratio = vp1.height / vp1.width;
+    box.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<div class="slide" data-p="${i + 1}" style="aspect-ratio:${1 / ratio}"><span class="slide-n">${i + 1}</span></div>`).join('');
+    document.getElementById('pdf-total').textContent = `/ ${doc.numPages}`;
+    document.getElementById('pdf-pages').textContent = `${doc.numPages} pages · ${fmtSize(f.size)}`;
+    const slides = [...box.querySelectorAll('.slide')];
+    const rendered = new Set();
+    // Draw pages near the viewport and drop far-away ones to keep memory low.
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      const el = en.target;
+      const n = Number(el.dataset.p);
+      if (en.isIntersecting && !rendered.has(n)) {
+        rendered.add(n);
+        const canvas = document.createElement('canvas');
+        el.prepend(canvas);
+        renderPage(doc, n, canvas, el.clientWidth).catch(() => {});
+      } else if (!en.isIntersecting && rendered.has(n)) {
+        rendered.delete(n);
+        el.querySelector('canvas')?.remove();
+      }
+    }), { rootMargin: '1200px 0px' });
+    slides.forEach((s) => io.observe(s));
+    // Keep the page box in step with what is on screen.
+    const spy = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).map((e) => Number(e.target.dataset.p));
+      if (vis.length) document.getElementById('pdf-page').value = Math.min(...vis);
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    slides.forEach((s) => spy.observe(s));
+    const go = (n) => { const el = slides[Math.min(Math.max(n, 1), slides.length) - 1]; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    app.querySelector('[data-a=prev]').addEventListener('click', () => go(Number(document.getElementById('pdf-page').value) - 1));
+    app.querySelector('[data-a=next]').addEventListener('click', () => go(Number(document.getElementById('pdf-page').value) + 1));
+    document.getElementById('pdf-page').addEventListener('change', (e) => go(Number(e.target.value)));
+  }).catch((e) => {
+    if (location.hash !== shown) return;
+    document.getElementById('slides').innerHTML = loadError(e, url, f.name);
+  });
 }
 
 // "#section" links (in notes and in "On this page") scroll inside the page; a heading that lives
@@ -202,19 +339,28 @@ function showUnit(sem, sub, n) {
   const base = subHref(sem, sub);
   app.dataset.page = 'unit';
   readerDoc = null;
-  document.title = `Unit ${n}: ${u.title} | ${sub.short} | MCA Notes`;
+  document.title = `Unit ${n}: ${u.title} | ${sub.short} | MCA28`;
   Progress.visit(location.hash, `Unit ${n}: ${u.title}`, sub.short);
 
   const decks = sub.study.filter((s) => s.unit === n);
   const related = u.related.map((p) => BY_REPO.get(`${sub.dir}/${p}`)).filter(Boolean);
+  const slides = related.filter((x) => x.f.kind === 'pdf' || x.f.kind === 'slides');
+  const others = related.filter((x) => !slides.includes(x));
+  const visuals = (u.visuals || []).filter((v) => Viz.has(v));
 
   app.innerHTML = readerShell(sem, sub, `unit:${n}`, `
-    ${crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, base], [`Unit ${n}`, '']])}
-    <header class="page-head">
+    ${crumbPath([[sem.title, `#/${sem.id}`], [sub.title, base], [`Unit ${n}`, '']])}
+    <header class="unit-hero">
       <p class="eyebrow">Unit ${n} of ${sub.units.length}${u.sessions ? ` · ${u.sessions} sessions` : ''}</p>
       <h1>${esc(u.title)}</h1>
+      <p class="lead">${esc(u.topics.slice(0, 5).join(', '))}${u.topics.length > 5 ? ', …' : ''}</p>
     </header>
     ${tocTemplate}
+    ${visuals.length ? `
+      <section>
+        <h2 id="h-visualise-it">Visualise it</h2>
+        <div id="unit-viz"></div>
+      </section>` : ''}
     <section>
       <h2 id="h-in-this-unit">In this unit</h2>
       <ul class="topics">${u.topics.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
@@ -223,21 +369,27 @@ function showUnit(sem, sub, n) {
       <h2 id="h-unit-notes">Notes</h2>
       ${u.notes
         ? '<article class="prose" id="unit-notes"><p class="note-loading">Loading…</p></article>'
-        : `<p class="quiet">No notes for this unit yet. They go in <code>${esc(sub.dir)}/Units/unit-${n}.md</code>; a NotebookLM study guide pasted there works well.
+        : `<p class="callout quiet">No notes for this unit yet. They go in <code>${esc(sub.dir)}/Units/unit-${n}.md</code>; a NotebookLM study guide pasted there works well.
             <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#unit-notes" target="_blank" rel="noopener">How to add notes</a></p>`}
     </section>
     <section>
       <h2 id="h-practise-this-unit">Practise this unit</h2>
       <ul class="plain-links">
-        ${u.questions ? `<li><a href="${base}/questions?unit=${n}">Test yourself</a><span>${plural(u.questions, 'question')} from the question banks</span></li>` : ''}
+        ${u.questions ? `<li><a href="${base}/questions?unit=${n}">Test yourself</a><span>${plural(u.questions, 'question')} with model answers</span></li>` : ''}
+        ${u.questions ? `<li><a href="${base}/paper">Practice paper</a><span>A timed paper from the question banks</span></li>` : ''}
         ${decks.map((d) => `<li><a href="${base}/${d.type}/${encodeURIComponent(d.id)}">${esc(d.title)}</a><span>${d.type === 'quiz' ? 'Quiz' : 'Flashcards'} · ${d.count}</span></li>`).join('')}
         ${!u.questions && !decks.length ? '<li class="quiet">No questions or flashcards are tagged to this unit yet.</li>' : ''}
       </ul>
     </section>
-    ${related.length ? `
+    ${slides.length ? `
       <section>
-        <h2 id="h-slides-and-files">Slides and files</h2>
-        <ul class="files">${related.map((x) => fileRow(sem, sub, x.f, x.repo)).join('')}</ul>
+        <h2 id="h-lecture-slides">Lecture slides</h2>
+        ${deckCards(sem, sub, slides)}
+      </section>` : ''}
+    ${others.length ? `
+      <section>
+        <h2 id="h-more-files">More files</h2>
+        <div class="fsec"><ul class="files">${others.map((x) => fileRow(sem, sub, x.f, x.repo)).join('')}</ul></div>
       </section>` : ''}
     <footer class="read-end">
       ${revisedLine(key, 'unit')}
@@ -246,6 +398,8 @@ function showUnit(sem, sub, n) {
         ${next ? `<a class="next" href="${base}/unit/${n + 1}"><small>Unit ${n + 1} ›</small>${esc(next.title)}</a>` : '<span></span>'}
       </nav>
     </footer>`);
+  if (visuals.length) Viz.explorer(document.getElementById('unit-viz'), visuals, `${sem.id}/${sub.id}/${n}`);
+  drawDeckThumbs(app);
   buildToc();
   window.scrollTo(0, 0);
 
@@ -286,8 +440,9 @@ function showFile(sem, sub, p, params = {}) {
   const { f, repo, sec } = item;
   const url = fileUrl(repo);
   const crumbs = crumbPath([['Home', '#/'], [sem.title, `#/${sem.id}`], [sub.short, subHref(sem, sub)], ['Library', `${subHref(sem, sub)}/library`]]);
-  document.title = `${displayName(f)} | ${sub.short} | MCA Notes`;
+  document.title = `${displayName(f)} | ${sub.short} | MCA28`;
   if (f.kind === 'note') return showNote(sem, sub, item, params, crumbs);
+  if (f.kind === 'pdf') return showPdf(sem, sub, item, crumbs);
 
   // Programs, images, audio and video: a simple page.
   const folder = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
