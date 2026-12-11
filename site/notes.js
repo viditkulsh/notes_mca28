@@ -245,14 +245,16 @@ function readMoved(moved, where) {
   return Object.fromEntries(Object.entries(moved).map(([a, b]) => [String(a), String(b)]));
 }
 
-// semester.json "notices": [{ "date": "2027-01-12", "text": "DCN end-term exam", "url": "…" }]
+// semester.json "notices": [{ "date": "2027-01-12", "time": "10:30 AM – 12:00 PM", "code": "MCA40140",
+//   "text": "End-sem exam: DCN", "url": "…" }]. "code" ties it to a course (its page shows it too); time and url are optional.
 function readNotices(list, where) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) throw new Error(`${where}: "notices" must be a list`);
   return list.map((n, i) => {
     if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') || !n.text) throw new Error(`${where}: notices[${i}] needs a "date" (YYYY-MM-DD) and a "text"`);
     if (n.url && !/^https?:\/\//i.test(n.url)) throw new Error(`${where}: notices[${i}].url must be an http(s) link`);
-    return { date: n.date, text: String(n.text), url: n.url ? String(n.url) : '' };
+    if (n.code && !courseByCode.has(n.code)) console.warn(`Warning: ${where}: notices[${i}] course code ${n.code} is not in Common/curriculum.json`);
+    return { date: n.date, text: String(n.text), time: n.time ? String(n.time) : '', code: n.code ? String(n.code) : '', url: n.url ? String(n.url) : '' };
   }).sort((a, b) => a.date.localeCompare(b.date));
 }
 

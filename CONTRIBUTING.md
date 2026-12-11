@@ -136,13 +136,13 @@ Exams and deadlines go in the semester's `semester.json`. They show under **Comi
 {
   "title": "Semester 1",
   "notices": [
-    { "date": "2027-01-12", "text": "DCN end-term exam" },
+    { "date": "2026-12-19", "time": "10:30 AM – 12:00 PM", "code": "MCA40140", "text": "End-sem exam: Data Communication and Security" },
     { "date": "2027-01-05", "text": "Python assignment 3 due", "url": "https://forms.gle/…" }
   ]
 }
 ```
 
-Dates are written `YYYY-MM-DD`; `url` is optional. Always confirm dates against the official announcement.
+Dates are written `YYYY-MM-DD`. `time`, `code` and `url` are optional: `code` (a course code from the syllabus) links the entry to that course and shows it on the course's page too; `url` links somewhere else instead. Always confirm dates against the official announcement.
 
 ## A new subject or semester
 
