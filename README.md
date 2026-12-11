@@ -17,13 +17,13 @@ Each semester has its own folder (`Sem1/`, then `Sem2/` … `Sem4/` as they star
 | Folder | Subject | Contents |
 | --- | --- | --- |
 | [Sem1/ADBMS/](Sem1/ADBMS/) | Advanced DBMS | [Question bank](Sem1/ADBMS/Question_Bank.md) (unit-wise and by lecture date) with [answers](Sem1/ADBMS/Question_Bank_Ans.md), [important links](Sem1/ADBMS/Important_Links.md) and exam dates, syllabus PDFs, lecture [slides](Sem1/ADBMS/Slides/), SQL lab practicals (stored procedures, triggers, indexing) in [prac_adbms/](Sem1/ADBMS/prac_adbms/), the LCA lab-test solutions and viva questions in [lca/](Sem1/ADBMS/lca/), and theory SQL in [theo_adbms/](Sem1/ADBMS/theo_adbms/) |
-| [Sem1/DCN/](Sem1/DCN/) | Data Communication & Networking | Unit-wise [question bank](Sem1/DCN/Question_Bank.md) with [answers](Sem1/DCN/Question_Bank_Ans.md), the exam [syllabus](Sem1/DCN/Syllabus.md), and the Module 1–2 lecture [slides](Sem1/DCN/Slides/) |
+| [Sem1/DCN/](Sem1/DCN/) | Data Communication & Networking | Unit-wise [question bank](Sem1/DCN/Question_Banks/Question_Bank.md) with [answers](Sem1/DCN/Question_Banks/Question_Bank_Ans.md), the end-term [question bank](Sem1/DCN/Question_Banks/End-term_Question_Bank.md) and [answer key](Sem1/DCN/Question_Banks/End-term_Answer_Key.md), the exam [syllabus](Sem1/DCN/Syllabus.md), [unit notes](Sem1/DCN/Units/), and the Module 1–2 lecture [slides](Sem1/DCN/Slides/) |
 | [Sem1/JAVA/](Sem1/JAVA/) | Java | [Question bank](Sem1/JAVA/Question_Bank.md) with [answers](Sem1/JAVA/Question_Bank_Ans.md), theory [notes](Sem1/JAVA/src/theory/notes.md), the practical assignments 1–10 with programs in [lca/assignments/](Sem1/JAVA/lca/assignments/) and [viva questions](Sem1/JAVA/lca/viva_ques/viva_questions.md), and source under `src/` — `theory/` for concept demos (arrays, loops, utilities) and `practical/` for lab programs, one folder per lab |
 | [Sem1/Python/](Sem1/Python/) | Python | [Question bank](Sem1/Python/Question_Bank.md) with [answers](Sem1/Python/Question_Bank_Ans.md), the mid-term [paper pattern](Sem1/Python/Paper_pattern.pdf), unit-wise lecture [slides](Sem1/Python/Slides/), and programs covering data types, strings, lists, dictionaries, conditionals, and functions |
 | [Sem1/Research_Methodology/](Sem1/Research_Methodology/) | Research Methodology | [Reference links](Sem1/Research_Methodology/Important_Links.md), lecture [slides](Sem1/Research_Methodology/Slides/), and [reading material](Sem1/Research_Methodology/Reference/) on paper structure and the research gap framework |
 | [Sem1/peace/](Sem1/peace/) | Scientific Studies of Mind, Matter, Spirit and Consciousness (PCE10040) | [Submission links and deadlines](Sem1/peace/dates.md) for CCA assignments, plus the CCA brief and study material PDFs |
 
-The overall course structure (all four semesters) is in [Common/Stampped copy MCA 2026-28 Syllabus and structure.pdf](Common/Stampped%20copy%20MCA%202026-28%20Syllabus%20and%20structure.pdf). The code for the website is in [site/](site/) (see its [README](site/README.md)).
+The overall course structure (all four semesters) is in [Common/MCA 2026-28 Syllabus and structure (stamped copy).pdf](Common/MCA%202026-28%20Syllabus%20and%20structure%20(stamped%20copy).pdf). The code for the website is in [site/](site/) (see its [README](site/README.md)).
 
 ## Repository layout
 
@@ -43,8 +43,7 @@ mitwpu-mca28/
 │   │   ├── prac_adbms/            # SQL labs (q1–q10.sql, trigger.sql) + local Supabase setup
 │   │   └── theo_adbms/            # SQL written during theory lectures
 │   ├── DCN/
-│   │   ├── Question_Bank.md       # official question bank, unit-wise
-│   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
+│   │   ├── Question_Banks/        # unit-wise and end-term question banks with answers
 │   │   ├── Syllabus.md            # exam syllabus
 │   │   ├── Units/                 # unit notes (unit-2.md: worked numericals)
 │   │   └── Slides/                # Module 1–2 lecture slides

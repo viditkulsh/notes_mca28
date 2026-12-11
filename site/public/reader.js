@@ -102,6 +102,13 @@ async function enhanceNote(el, repo, opts = {}) {
       try { img.src = fileUrl(resolvePath(dir, decodeURIComponent(src))); } catch (e) { /* leave as is */ }
     }
     img.loading = 'lazy';
+    // An image that was never uploaded: say so instead of showing a broken icon.
+    img.addEventListener('error', () => {
+      const note = document.createElement('p');
+      note.className = 'img-missing';
+      note.textContent = `Image not uploaded yet${img.alt ? `: ${img.alt}` : ''}`;
+      img.replaceWith(note);
+    }, { once: true });
   });
 
   el.querySelectorAll('table').forEach((t) => {
@@ -185,6 +192,9 @@ function showUnit(sem, sub, n) {
   readerDoc = null;
   document.title = `Unit ${n}: ${u.title} | ${sub.short} | MCA28 Notes`;
   const files = u.related.map((p) => BY_REPO.get(`${sub.dir}/${p}`)).filter(Boolean);
+  // "Unit N" sections of the subject's other notes (question banks, answer keys…).
+  const refs = (u.refs || []).map((r) => ({ ...r, hit: BY_REPO.get(`${sub.dir}/${r.p}`) })).filter((r) => r.hit);
+  const refsTitle = refs.every((r) => isBank(r.hit.f)) ? 'In the question banks' : 'In other notes';
 
   app.innerHTML = docShell(`
     ${crumbPath([[sem.title, `#/${sem.id}`], [sub.short, base], [`Unit ${n}`, '']])}
@@ -204,7 +214,14 @@ function showUnit(sem, sub, n) {
         <h2 id="h-unit-files">Files</h2>
         <div class="filebox"><ul class="files">${files.map((x) => fileRow(sem, sub, x.f, x.repo)).join('')}</ul></div>
       </section>` : ''}
-    ${!u.notes && !files.length ? `<p class="muted">Nothing for this unit yet. Notes go in <code>${esc(sub.dir || `Sem${sem.n}/<Subject>`)}/Units/unit-${n}.md</code>.
+    ${refs.length ? `
+      <section>
+        <h2 id="h-unit-refs">${refsTitle}</h2>
+        <div class="filebox"><ul class="files">${refs.map((r) => `<li class="file"><a href="${viewHref(sem, sub, r.p)}?h=${encodeURIComponent(r.h)}">
+          <span class="fname">${esc(displayName(r.hit.f))}<small class="fsub">${esc(r.t)}</small></span>
+          <span class="fmeta">${r.hit.f.p.includes('/') ? esc(r.hit.f.p.slice(0, r.hit.f.p.lastIndexOf('/')).replace(/_/g, ' ')) : ''}</span></a></li>`).join('')}</ul></div>
+      </section>` : ''}
+    ${!u.notes && !files.length && !refs.length ? `<p class="muted">Nothing for this unit yet. Notes go in <code>${esc(sub.dir || `Sem${sem.n}/<Subject>`)}/Units/unit-${n}.md</code>.
         <a href="${REPO_URL}/blob/main/CONTRIBUTING.md#unit-notes" target="_blank" rel="noopener">How to add them</a></p>` : ''}
     ${pager(prev && [`${base}/unit/${n - 1}`, `Unit ${n - 1}`, prev.title], next && [`${base}/unit/${n + 1}`, `Unit ${n + 1}`, next.title])}`);
   buildToc();
@@ -239,6 +256,15 @@ function showFile(sem, sub, p, params = {}) {
   readerDoc = null;
   const crumbs = crumbPath([[sem.title, `#/${sem.id}`], [sub.short, subHref(sem, sub)], ['Files', `${subHref(sem, sub)}/library`]]);
   if (!item) {
+    // A file that was moved or renamed: follow the subject's "moved" list, or a unique file of the same name.
+    const base = p.split('/').pop().toLowerCase();
+    const same = ALL_FILES.filter((x) => x.sub === sub && x.f.name.toLowerCase() === base);
+    const to = sub.moved && sub.moved[p] && BY_REPO.get(`${sub.dir}/${sub.moved[p]}`) ? sub.moved[p] : same.length === 1 ? same[0].f.p : '';
+    if (to) {
+      const query = location.hash.split('?')[1];
+      location.replace(viewHref(sem, sub, to) + (query ? `?${query}` : ''));
+      return;
+    }
     document.title = 'File not found | MCA28 Notes';
     app.innerHTML = `${crumbs}
       <h1>File not found</h1>

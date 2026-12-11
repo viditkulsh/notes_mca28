@@ -459,7 +459,7 @@ console.log(
 );
 console.log(
   `Notes: ${stats.semesters} semester(s), ${stats.subjects} subjects, ${stats.units} units, ${stats.files} files ` +
-    `(${stats.mb.toFixed(1)} MB copied to public/files/)`
+    `(${stats.mb.toFixed(1)} MB copied to public/files/), ${stats.dated} with dates from git${stats.shallow ? ' (shallow clone: older files have no date)' : ''}`
 );
 console.log(`Search index: ${search.length} entries (${(fs.statSync(path.join(PUBLIC, 'search.json')).size / 1024).toFixed(0)} KB)`);
 stats.warnings.forEach((w) => console.warn(`Warning: ${w}`));

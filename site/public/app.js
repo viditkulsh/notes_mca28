@@ -5,6 +5,7 @@
 // file: shared helpers, the ADBMS / Java lab pages and the router.
 // Pages (hash routes; a page may take ?query parameters):
 //   #/  #/sem2          a semester's subjects     #/sem1/dcn            a subject: units, lab, files
+//   #/curriculum        the programme syllabus    #/banks               every question bank
 //   #/sem1/dcn/unit/2   a unit                    #/sem1/dcn/f/<path>   a note or file (?part=&h=)
 //   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
 //   #/prac        ADBMS practicals     #/p/3  one practical
@@ -671,24 +672,31 @@ function showJavaDetail(i) {
 document.getElementById('search-open').addEventListener('click', () => Search.open());
 document.getElementById('search-open').querySelector('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 
-// Theme: dark by default, light on request; the <head> script applies the saved choice before paint.
+// Theme: warm light by default, dark on request; the <head> script applies the saved choice before paint.
 const themeBtn = document.getElementById('theme');
 function applyTheme(t) {
-  if (t === 'light') document.documentElement.dataset.theme = 'light';
+  if (t === 'dark') document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
-  const label = t === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+  const label = t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
   themeBtn.title = label;
   themeBtn.setAttribute('aria-label', label);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f7f6f3' : '#141414');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#20251f' : '#f6f7f2');
 }
-let theme = 'dark';
-try { theme = localStorage.getItem('mca:theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* storage blocked */ }
+let theme = 'light';
+try { theme = localStorage.getItem('mca:theme') === 'dark' ? 'dark' : 'light'; } catch (e) { /* storage blocked */ }
 applyTheme(theme);
 themeBtn.addEventListener('click', () => {
   theme = theme === 'light' ? 'dark' : 'light';
   try { localStorage.setItem('mca:theme', theme); } catch (e) { /* storage blocked */ }
   applyTheme(theme);
 });
+
+// Opened straight from the folder (file://): the browser blocks loading notes, programs and the search index.
+if (location.protocol === 'file:') {
+  document.getElementById('app').insertAdjacentHTML('beforebegin', `<div class="wrap"><p class="file-note">You opened this page straight from the folder,
+    so notes, programs and search can't load. In a terminal, run <code>node site/build.js</code> and then
+    <code>python3 -m http.server -d site/public</code>, and open <a href="http://localhost:8000">localhost:8000</a>.</p></div>`);
+}
 
 // ---------- router ----------
 
@@ -705,10 +713,18 @@ function route() {
   app.dataset.layout = 'page';
   const vivaOpen = params.i !== undefined && /^\d+$/.test(params.i) ? Number(params.i) : -1;
 
-  // Semesters, subjects, units and notes. "curriculum" and "progress" are older pages.
-  if (!page || /^sem\d+$/i.test(page) || page === 'curriculum' || page === 'progress') {
+  // Semesters, syllabus, subjects, units and notes.
+  if (page === 'curriculum') {
+    showSyllabus();
+    return;
+  }
+  if (page === 'banks') {
+    showBanks();
+    return;
+  }
+  if (!page || /^sem\d+$/i.test(page) || page === 'progress') {
     if (/^sem\d+$/i.test(page) && a) routeNotes(parts, params);
-    else showHome(/^sem\d+$/i.test(page) ? page.toLowerCase() : page === 'curriculum' ? a : undefined);
+    else showHome(/^sem\d+$/i.test(page) ? page.toLowerCase() : undefined);
     return;
   }
 

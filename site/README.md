@@ -1,10 +1,13 @@
 # MCA Notes website (fugdi.vercel.app)
 
-A plain library of the class material, semester by semester. Dark by default, with a light mode.
+A plain library of the class material, semester by semester. Light by default, with a dark mode.
 
 - **Semesters and subjects:** semesters and courses come from `Common/curriculum.json` (codes, credits, hours, assessment marks, units), transcribed from the syllabus PDF. Courses without a folder yet are still listed.
-- **Subject page:** the course details, its units, its lab pages and every file, grouped by folder, with a filter.
-- **Unit page:** the syllabus topics, the notes from `Units/unit-N.md` and the files for that unit.
+- **Home:** a semester's upcoming dates (`semester.json` `notices`), quick links (question banks, ADBMS lab, Java lab), its courses, what was added recently and the course documents.
+- **Syllabus page:** every semester's courses; a course folds out to its units and topics.
+- **Question banks page:** every file whose name says "Question bank", "Answer key", "Answers" or "_Ans", grouped by subject.
+- **Subject page:** the course details, its units, its lab pages and every file, grouped by folder, with a filter. Files show when they last changed (from git).
+- **Unit page:** the syllabus topics, the notes from `Units/unit-N.md`, the files for that unit, and links to the `Unit N` sections of the subject's question banks.
 - **Reading:** Markdown notes with tables, code, Mermaid and working "Contents" links, plus an "On this page" list. Long notes are read one part at a time. Programs are highlighted with Copy / Download, images show inline and audio plays inline. PDFs open in the browser; slides and documents download (or open in Microsoft's online viewer).
 - **Diagrams in notes:** a ```` ```visual <name> ```` block shows an interactive diagram (`viz-core.js`, `viz-dcn.js`, `viz-more.js`), and a ```` ```steps ```` block shows a worked example as numbered steps.
 - **Search:** ⌘K / Ctrl+K (or `/`) searches note headings, units, lab programs, viva questions and file names (`public/search.json`).
@@ -66,7 +69,11 @@ Only the hand-written HTML, CSS and JS files in `public/` are committed; everyth
 
 **Class notes (`notes.js`).** Every `SemN/` folder is a semester and every folder inside it is a subject; `subject.json` is optional. Top-level folders of a subject become its sections (root files go under "General"), ordered by `sections` in `subject.json`, then alphabetically. Not listed: dotfiles, `*.class`, `*.pyc`, `node_modules`, anything git ignores, and the subject's `hide` patterns (gitignore-style: `bin` and `*.pages` match at any depth, `lca/*.pages` is anchored, a folder hides everything in it). `links` entries need a `title` and an http(s) `url`; `"type": "notebooklm"` makes it the "Open in NotebookLM" button. `labs: "adbms"` / `"java"` links the subject to the hand-built lab pages below. Files over 25 MB get a warning in the build log.
 
-**Syllabus and units.** A subject's `codes` link it to courses in `curriculum.json`. Its units come from the first course that has `units` (or from `subject.json` `units`). Files whose path mentions `Unit N` or `Module N` are listed on unit N's page.
+**Syllabus and units.** A subject's `codes` link it to courses in `curriculum.json`. Its units come from the first course that has `units` (or from `subject.json` `units`). Files whose path mentions `Unit N` or `Module N` are listed on unit N's page, and headings starting with `Unit N` in the subject's other notes are linked from it.
+
+**Dates.** `notes.js` reads the git history once (`git log --name-status -M`) to find when each file was added and last changed; renames keep the original date. Vercel clones only recent commits, so the build first runs `git fetch --unshallow`; if that fails, files that only appear in the oldest fetched commit get no date. The build log says how many files have dates.
+
+**Moved files.** `subject.json` `moved` maps old paths to new ones, and a file opened by an old path that has a unique file of the same name in the subject is opened there, so shared links survive a tidy-up.
 
 **Notes in parts.** Notes over 25,000 characters are split at the highest heading level that has at least two sections. Heading ids follow GitHub's rules. Both are computed by `mdutil.js`, which the build and the browser share, so search links (`?h=<id>`) land on the right part and heading.
 
@@ -131,11 +138,13 @@ The Vercel project builds from the **repository root**: `vercel.json` sits there
 ## Pages
 
 - **Class notes:**
-  - `#/` shows the current semester's subjects and the course documents; `#/sem2` shows another semester, including ones that have not started.
-  - `#/sem1/dcn` is a subject: course details, units, lab pages and all its files (with a filter). `#/sem1/dcn/library` scrolls straight to the files.
+  - `#/` shows the current semester (upcoming dates, quick links, courses, recently added, course documents); `#/sem2` shows another semester, including ones that have not started.
+  - `#/curriculum` is the programme syllabus; `#/banks` lists every question bank.
+  - `#/sem1/dcn` is a subject: course details, units, lab pages and all its files (with a filter). `#/sem1/dcn/library` scrolls straight to the files, and `?q=lca/assignments` pre-fills the filter.
   - `#/sem1/dcn/unit/2` is one unit.
   - `#/sem1/dcn/f/<path inside the subject>` shows one note, program, image, audio or video. For notes, `?part=2` picks a part and `?h=<heading-id>` scrolls to a heading.
-  - Older links (`#/curriculum`, `#/progress`, `…/questions`, `…/paper`, `…/study`, `…/cards/viva`) still lead somewhere sensible.
+  - Older links (`#/progress`, `…/questions`, `…/paper`, `…/study`, `…/cards/viva`, moved files) still lead somewhere sensible.
+  - Opened straight from the folder (`file://`), the page explains how to start a local server, since notes and search can't load that way.
 - **ADBMS:**
   - `#/adbms` lists the LCA programs, with search (it also searches inside the code) and topic filters.
   - `#/q/7` shows one program; `#/q/7/postgres` opens the PostgreSQL tab directly.
