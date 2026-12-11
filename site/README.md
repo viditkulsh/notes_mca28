@@ -1,10 +1,10 @@
 # MCA Notes website (fugdi.vercel.app)
 
-A plain library of the class material, semester by semester. Light by default, with a dark mode.
+A plain library of the class material, semester by semester. Twilight black by default, with a light mode.
 
 - **Semesters and subjects:** semesters and courses come from `Common/curriculum.json` (codes, credits, hours, assessment marks, units), transcribed from the syllabus PDF. Courses without a folder yet are still listed.
 - **Home:** a semester's upcoming dates (`semester.json` `notices`), quick links (question banks, ADBMS lab, Java lab), its courses, what was added recently and the course documents.
-- **Syllabus page:** every semester's courses; a course folds out to its units and topics.
+- **Syllabus page:** one semester at a time, in two panes: its courses on the left, the chosen course's units on the right (each links to its unit page), so a semester fits on one screen.
 - **Question banks page:** every file whose name says "Question bank", "Answer key", "Answers" or "_Ans", grouped by subject.
 - **Subject page:** the course details, its units, its lab pages and every file, grouped by folder, with a filter. Files show when they last changed (from git).
 - **Unit page:** the syllabus topics, the notes from `Units/unit-N.md`, the files for that unit, and links to the `Unit N` sections of the subject's question banks.
@@ -139,7 +139,7 @@ The Vercel project builds from the **repository root**: `vercel.json` sits there
 
 - **Class notes:**
   - `#/` shows the current semester (upcoming dates, quick links, courses, recently added, course documents); `#/sem2` shows another semester, including ones that have not started.
-  - `#/curriculum` is the programme syllabus; `#/banks` lists every question bank.
+  - `#/curriculum` is the programme syllabus (`#/curriculum/sem2` for another semester, `?c=java` to open a course); `#/banks` lists every question bank.
   - `#/sem1/dcn` is a subject: course details, units, lab pages and all its files (with a filter). `#/sem1/dcn/library` scrolls straight to the files, and `?q=lca/assignments` pre-fills the filter.
   - `#/sem1/dcn/unit/2` is one unit.
   - `#/sem1/dcn/f/<path inside the subject>` shows one note, program, image, audio or video. For notes, `?part=2` picks a part and `?h=<heading-id>` scrolls to a heading.

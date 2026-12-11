@@ -1,3 +1,11 @@
 {
-  "title": "Semester 1"
+  "title": "Semester 1",
+  "notices": [
+    { "date": "2026-12-17", "time": "10:30 AM – 12:00 PM", "code": "DCA40010", "text": "End-sem exam: Research Methodology" },
+    { "date": "2026-12-19", "time": "10:30 AM – 12:00 PM", "code": "MCA40140", "text": "End-sem exam: Data Communication and Security" },
+    { "date": "2026-12-21", "time": "10:30 AM – 12:00 PM", "code": "MCA40160", "text": "End-sem exam: Advanced Database Management System" },
+    { "date": "2026-12-23", "time": "10:30 AM – 12:00 PM", "code": "MCA40150", "text": "End-sem exam: Java Programming" },
+    { "date": "2026-12-29", "time": "10:30 AM – 12:00 PM", "code": "MCA40170", "text": "End-sem exam: Python Programming" },
+    { "date": "2026-12-31", "time": "10:30 – 11:30 AM", "code": "PCE10040", "text": "End-sem exam: Peace (Scientific Studies of Mind, Matter, Spirit and Consciousness)" }
+  ]
 }

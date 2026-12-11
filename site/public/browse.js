@@ -211,34 +211,72 @@ function subjectCard(sem, sub) {
     : `<div class="course-card course-card-muted">${content}</div>`;
 }
 
-// A course on the syllabus page: its units and topics fold out when it has them.
-function syllabusItem(sem, sub) {
-  const href = sub.placeholder && !sem.started && !(sub.courses[0] || {}).options?.length ? '' : subHref(sem, sub);
-  const label = `<span>${esc(sub.title)}</span><small>${esc(sub.codes.join(' · '))}</small>`;
-  if (!sub.units.length) return `<li>${href ? `<a href="${href}">${label}</a>` : `<span class="syllabus-plain">${label}</span>`}</li>`;
-  return `<li><details class="syllabus-course"><summary>${label}</summary>
-      <ol class="syllabus-units">${sub.units.map((u) => `<li><b>Unit ${u.n}: ${esc(u.title)}</b>${u.topics.length ? `<span>${esc(u.topics.join(', '))}.</span>` : ''}</li>`).join('')}</ol>
-      ${href ? `<a class="syllabus-open" href="${href}">Open course <span aria-hidden="true">→</span></a>` : ''}
-    </details></li>`;
+// ---------- page: syllabus ----------
+// Two panes so a whole semester fits on one screen: its courses on the left, the chosen course's
+// units on the right (each unit links to its page). On a phone the units show under the list.
+// #/curriculum/sem1?c=java opens Java directly.
+
+function syllabusPanel(sem, sub) {
+  const c = sub.courses[0] || {};
+  const options = c.options || [];
+  const href = sub.placeholder && !sem.started && !options.length ? '' : subHref(sem, sub);
+  const credits = sub.courses.reduce((n, x) => n + (x.credits || 0), 0);
+  const meta = [sub.codes.join(' · '), credits ? plural(credits, 'credit') : '', c.hours, c.type].filter(Boolean).join(' · ');
+  const unitRow = (u) => {
+    const inner = `<span class="syl-n">${u.n}</span>
+      <span class="syl-u"><b>${esc(u.title)}</b>${u.topics.length ? `<span class="syl-topics" title="${esc(u.topics.join(', '))}">${esc(u.topics.join(', '))}</span>` : ''}</span>
+      ${u.sessions ? `<span class="syl-s">${plural(u.sessions, 'session')}</span>` : ''}`;
+    return `<li>${href ? `<a href="${subHref(sem, sub)}/unit/${u.n}">${inner}</a>` : `<span class="syl-row-plain">${inner}</span>`}</li>`;
+  };
+  let body;
+  if (sub.units.length) body = `<ol class="syl-units">${sub.units.map(unitRow).join('')}</ol>`;
+  else if (options.length) body = `<p class="syl-note">Choose one of:</p><ul class="syl-options">${options.map((o) => `<li>${esc(o.title)}<small>${esc(o.code || '')}</small></li>`).join('')}</ul>`;
+  else body = `<p class="syl-note">${sem.started ? 'No units are listed for this course in the syllabus.' : 'Units are added when the semester starts.'}</p>`;
+  return `<div class="syl-panel-head">
+      <div><h2>${esc(sub.title)}</h2>${meta ? `<p>${esc(meta)}</p>` : ''}</div>
+      ${href ? `<a class="syl-open" href="${href}">Open course <span aria-hidden="true">→</span></a>` : ''}
+    </div>${body}`;
 }
 
-function showSyllabus() {
+function showSyllabus(semId, params = {}) {
+  const sem = semById[semId] || currentSem;
   app.dataset.page = 'syllabus';
   setLayout('page');
-  document.title = 'Programme syllabus | MCA28 Notes';
+  document.title = `Syllabus · ${sem.title} | MCA28 Notes`;
   const pdf = ALL_COMMON.find((f) => /syllabus/i.test(f.name) && f.kind === 'pdf');
+  const total = NOTES.semesters.reduce((n, s) => n + (s.credits || 0), 0);
+  let pick = sem.subjects.find((x) => x.id === params.c) || sem.subjects.find((x) => x.units.length) || sem.subjects[0];
+  const side = (sub) => (sub.units.length ? plural(sub.units.length, 'unit') : ((sub.courses[0] || {}).options || []).length ? 'Elective' : '');
+
   app.innerHTML = `
-    <nav class="path" aria-label="Breadcrumb"><a href="#/">Home</a><span class="sep">/</span><span>Syllabus</span></nav>
-    <header class="page-head syllabus-head">
-      <p class="eyebrow">MCA · 2026–28</p>
-      <h1>Programme syllabus</h1>
-      <p class="sub">Every semester's courses. Open a course to see its units and topics.${pdf ? ` The full document: <a href="${fileUrl(`Common/${pdf.p}`)}" target="_blank" rel="noopener">${esc(displayName(pdf))}</a> (PDF, ${fmtSize(pdf.size)}).` : ''}</p>
+    <header class="syl-head">
+      <div><h1>Programme syllabus</h1>
+        <p class="sub">MCA 2026–28${total ? ` · ${total} credits over ${plural(NOTES.semesters.length, 'semester')}` : ''}</p></div>
+      ${pdf ? `<a class="syllabus-button" href="${fileUrl(`Common/${pdf.p}`)}" target="_blank" rel="noopener">Syllabus PDF <span aria-hidden="true">↗</span></a>` : ''}
     </header>
-    <div class="syllabus-list">${NOTES.semesters.map((sem) => `
-      <section class="syllabus-sem">
-        <div class="section-heading"><h2>${esc(sem.title)}</h2><span>${sem.credits ? plural(sem.credits, 'credit') : ''}</span></div>
-        <ul>${sem.subjects.map((sub) => syllabusItem(sem, sub)).join('')}</ul>
-      </section>`).join('')}</div>`;
+    <nav class="semtabs" aria-label="Semesters">${NOTES.semesters.map((s) =>
+      `<a href="#/curriculum/${s.id}"${s === sem ? ' aria-current="page"' : ''}>Sem<span class="long">ester</span> ${s.n}</a>`).join('')}</nav>
+    <div class="syl-wrap">
+      <div class="syl-side-pane">
+        <p class="syl-count">${[sem.credits ? plural(sem.credits, 'credit') : '', plural(sem.subjects.length, 'course')].filter(Boolean).join(' · ')}${sem.started ? '' : ' · not started'}</p>
+        <ul class="syl-courses" role="tablist" aria-label="${esc(sem.title)} courses">${sem.subjects.map((sub) => `
+          <li><button type="button" role="tab" data-id="${esc(sub.id)}" aria-selected="${sub === pick}">
+            <span class="syl-title">${esc(sub.title)}</span>
+            <span class="syl-meta">${esc([sub.codes.join(' · '), side(sub)].filter(Boolean).join(' · '))}</span>
+          </button></li>`).join('')}</ul>
+      </div>
+      <section class="syl-panel" role="tabpanel" aria-live="polite">${pick ? syllabusPanel(sem, pick) : ''}</section>
+    </div>`;
+
+  const panel = app.querySelector('.syl-panel');
+  app.querySelectorAll('.syl-courses button').forEach((btn) => btn.addEventListener('click', () => {
+    pick = sem.subjects.find((x) => x.id === btn.dataset.id);
+    app.querySelectorAll('.syl-courses button').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+    panel.innerHTML = syllabusPanel(sem, pick);
+    history.replaceState(null, '', `#/curriculum/${sem.id}?c=${encodeURIComponent(pick.id)}`); // shareable, no re-render
+    // On a phone the panel sits under the list: bring it into view.
+    if (window.matchMedia('(max-width: 760px)').matches) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   window.scrollTo(0, 0);
 }
 
@@ -304,6 +342,11 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const noticeDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+// " · today", " · tomorrow", " · in 6 days"
+function daysLeft(iso) {
+  const n = Math.round((new Date(`${iso}T00:00:00`) - new Date(`${todayIso()}T00:00:00`)) / 86400000);
+  return n === 0 ? ' · today' : n === 1 ? ' · tomorrow' : ` · in ${n} days`;
+}
 
 function showHome(semId) {
   const sem = semById[semId] || currentSem;
@@ -329,13 +372,16 @@ function showHome(semId) {
       <div><p class="eyebrow">MCA · 2026–28 <span class="welcome-dot">•</span> ${esc(sem.title)}</p>
         <h1>Your study space</h1>
         <p class="sub">Notes, practice and course material for your semester.</p></div>
-      <a class="syllabus-button" href="#/curriculum">View syllabus <span aria-hidden="true">→</span></a>
+      <a class="syllabus-button" href="#/curriculum/${sem.id}">View syllabus <span aria-hidden="true">→</span></a>
     </header>
     ${upcoming.length ? `<section class="quick-section notices" aria-label="Coming up">
       <div class="section-heading"><h2>Coming up</h2></div>
       <ul class="rows">${upcoming.map((n) => {
-        const inner = `<span class="row-main"><span class="row-title">${esc(n.text)}</span></span><span class="row-side">${noticeDate(n.date)}</span>`;
-        return n.url ? `<li class="row"><a href="${esc(n.url)}" target="_blank" rel="noopener">${inner}</a></li>` : `<li class="row plain">${inner}</li>`;
+        const sub = n.code && sem.subjects.find((x) => x.codes.includes(n.code));
+        const inner = `<span class="row-main"><span class="row-title">${esc(n.text)}</span>${n.time ? `<span class="row-meta">${esc(n.time)}</span>` : ''}</span>
+          <span class="row-side">${noticeDate(n.date)}${daysLeft(n.date)}</span>`;
+        if (n.url) return `<li class="row"><a href="${esc(n.url)}" target="_blank" rel="noopener">${inner}</a></li>`;
+        return sub ? `<li class="row"><a href="${subHref(sem, sub)}">${inner}</a></li>` : `<li class="row plain">${inner}</li>`;
       }).join('')}</ul>
     </section>` : ''}
     ${(nBanks || lca || java) ? `<section class="quick-section" aria-label="Practice">
@@ -384,6 +430,8 @@ function showSubject(sem, sub, opts = {}) {
   if (assessmentText(theory)) facts.push(['Marks', assessmentText(theory)]);
   labCourses.forEach((c) => facts.push(['Lab', [c.title, courseText(c), assessmentText(c)].filter(Boolean).join(' · ')]));
   if (sub.faculty) facts.push(['Faculty', sub.faculty]);
+  (sem.notices || []).filter((n) => n.code && sub.codes.includes(n.code) && n.date >= todayIso()).forEach((n) =>
+    facts.unshift([n.text.split(':')[0] || 'Date', `${noticeDate(n.date)}${n.time ? `, ${n.time}` : ''}${daysLeft(n.date)}`]));
 
   const unitRow = (u) => row(`${subHref(sem, sub)}/unit/${u.n}`, u.title, '',
     [u.notes ? 'notes' : '', u.related.length ? plural(u.related.length, 'file') : ''].filter(Boolean).join(' · '), String(u.n));

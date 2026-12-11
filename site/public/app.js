@@ -672,18 +672,18 @@ function showJavaDetail(i) {
 document.getElementById('search-open').addEventListener('click', () => Search.open());
 document.getElementById('search-open').querySelector('kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 
-// Theme: warm light by default, dark on request; the <head> script applies the saved choice before paint.
+// Theme: twilight black by default, the light "paper" look on request; the <head> script applies it before paint.
 const themeBtn = document.getElementById('theme');
 function applyTheme(t) {
-  if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+  if (t === 'light') document.documentElement.dataset.theme = 'light';
   else delete document.documentElement.dataset.theme;
-  const label = t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  const label = t === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
   themeBtn.title = label;
   themeBtn.setAttribute('aria-label', label);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#20251f' : '#f6f7f2');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f6f7f2' : '#0f1116');
 }
-let theme = 'light';
-try { theme = localStorage.getItem('mca:theme') === 'dark' ? 'dark' : 'light'; } catch (e) { /* storage blocked */ }
+let theme = 'dark';
+try { theme = localStorage.getItem('mca:theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* storage blocked */ }
 applyTheme(theme);
 themeBtn.addEventListener('click', () => {
   theme = theme === 'light' ? 'dark' : 'light';
@@ -715,7 +715,7 @@ function route() {
 
   // Semesters, syllabus, subjects, units and notes.
   if (page === 'curriculum') {
-    showSyllabus();
+    showSyllabus((a || '').toLowerCase(), params);
     return;
   }
   if (page === 'banks') {
