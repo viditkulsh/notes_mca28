@@ -1,9 +1,11 @@
-// Class material: the semester pages (home) and a subject's page (its units, lab pages and files).
-// Unit pages and notes are in reader.js.
+// Class material: the semester pages (home), the syllabus, the question banks, and a subject's page
+// (its units, lab pages and files). Unit pages and notes are in reader.js.
 // Content comes from window.NOTES, which site/notes.js builds from Sem*/, Common/ and the syllabus.
 // Routes (handled by route() in app.js):
 //   #/  or  #/sem2        a semester's subjects (the latest started semester by default)
-//   #/sem1/dcn            a subject: course details, units, lab pages, files
+//   #/curriculum          the programme syllabus: every semester's courses and unit topics
+//   #/banks               question banks and answer keys from every subject
+//   #/sem1/dcn            a subject: course details, units, lab pages, files (?q= pre-fills the file filter)
 // Shared helpers (esc, words, highlight, app) live in app.js; this file only defines functions
 // and lookup tables, so it can load before app.js.
 
@@ -50,7 +52,11 @@ NOTES.semesters.forEach((sem) =>
     )
   )
 );
-eachFile(NOTES.common, (f) => BY_REPO.set(`Common/${f.p}`, { f, repo: `Common/${f.p}` }));
+const ALL_COMMON = [];
+eachFile(NOTES.common, (f) => {
+  ALL_COMMON.push(f);
+  BY_REPO.set(`Common/${f.p}`, { f, repo: `Common/${f.p}` });
+});
 
 // ---------- small helpers ----------
 
@@ -67,6 +73,8 @@ const fileCount = (sub) => ALL_FILES.filter((x) => x.sub === sub).length;
 // "Question_Bank_Ans.md" -> "Question Bank Ans"; program files keep their real name.
 function displayName(f) {
   if (f.kind === 'code') return f.name;
+  const unit = (f.p || '').match(/^units\/unit-(\d+)\.md$/i);
+  if (unit) return `Unit ${unit[1]} notes`;
   return f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim() || f.name;
 }
 
@@ -77,6 +85,19 @@ function fmtSize(bytes) {
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// Unix seconds -> "11 Dec" (or "11 Dec 2025" in another year).
+function fmtDate(t) {
+  const d = new Date(t * 1000);
+  const opts = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-GB', opts);
+}
+const fullDate = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+// Question banks, answer keys and answer sets, recognised by name.
+const BANK_RE = /\bquestion bank|\bques bank|\banswer key|\banswers?\b|(^|\s)ans$/i;
+const isBank = (f) => f.kind !== 'code' && BANK_RE.test(displayName(f).replace(/[-_]+/g, ' '));
 
 function crumbPath(items) {
   return `<nav class="path" aria-label="Breadcrumb">${items
@@ -105,7 +126,7 @@ function fileRow(sem, sub, f, repo) {
   return `<li class="file" data-text="${esc(`${displayName(f)} ${f.p}`.toLowerCase())}">
       <a href="${href}"${attrs}>
         <span class="fname">${esc(displayName(f))}</span>
-        <span class="fmeta">${KIND_LABEL[f.kind] || 'File'} · ${fmtSize(f.size)}</span>
+        <span class="fmeta">${KIND_LABEL[f.kind] || 'File'} · ${fmtSize(f.size)}${f.m ? ` · <span title="Last changed ${fullDate(f.m)}">updated ${fmtDate(f.m)}</span>` : ''}</span>
       </a>${online}
     </li>`;
 }
@@ -172,6 +193,118 @@ function row(href, title, meta = '', side = '', lead = '') {
 
 // ---------- page: a semester (home) ----------
 
+function subjectCard(sem, sub) {
+  const credits = sub.courses.reduce((n, c) => n + (c.credits || 0), 0);
+  const resources = fileCount(sub);
+  const badges = [
+    sub.units.length ? plural(sub.units.length, 'unit') : '',
+    resources ? plural(resources, 'resource') : '',
+    credits ? plural(credits, 'credit') : '',
+  ].filter(Boolean);
+  const href = sub.placeholder && !sem.started && !(sub.courses[0] || {}).options?.length ? '' : subHref(sem, sub);
+  const content = `<span class="course-code">${esc(sub.codes.join(' · ') || 'Course')}</span>
+    <span class="course-title">${esc(sub.title)}</span>
+    <span class="course-meta">${badges.map((x) => `<span>${esc(x)}</span>`).join('')}</span>
+    <span class="course-open">${href ? 'Open course <span aria-hidden="true">→</span>' : 'Coming soon'}</span>`;
+  return href
+    ? `<a class="course-card" href="${href}">${content}</a>`
+    : `<div class="course-card course-card-muted">${content}</div>`;
+}
+
+// A course on the syllabus page: its units and topics fold out when it has them.
+function syllabusItem(sem, sub) {
+  const href = sub.placeholder && !sem.started && !(sub.courses[0] || {}).options?.length ? '' : subHref(sem, sub);
+  const label = `<span>${esc(sub.title)}</span><small>${esc(sub.codes.join(' · '))}</small>`;
+  if (!sub.units.length) return `<li>${href ? `<a href="${href}">${label}</a>` : `<span class="syllabus-plain">${label}</span>`}</li>`;
+  return `<li><details class="syllabus-course"><summary>${label}</summary>
+      <ol class="syllabus-units">${sub.units.map((u) => `<li><b>Unit ${u.n}: ${esc(u.title)}</b>${u.topics.length ? `<span>${esc(u.topics.join(', '))}.</span>` : ''}</li>`).join('')}</ol>
+      ${href ? `<a class="syllabus-open" href="${href}">Open course <span aria-hidden="true">→</span></a>` : ''}
+    </details></li>`;
+}
+
+function showSyllabus() {
+  app.dataset.page = 'syllabus';
+  setLayout('page');
+  document.title = 'Programme syllabus | MCA28 Notes';
+  const pdf = ALL_COMMON.find((f) => /syllabus/i.test(f.name) && f.kind === 'pdf');
+  app.innerHTML = `
+    <nav class="path" aria-label="Breadcrumb"><a href="#/">Home</a><span class="sep">/</span><span>Syllabus</span></nav>
+    <header class="page-head syllabus-head">
+      <p class="eyebrow">MCA · 2026–28</p>
+      <h1>Programme syllabus</h1>
+      <p class="sub">Every semester's courses. Open a course to see its units and topics.${pdf ? ` The full document: <a href="${fileUrl(`Common/${pdf.p}`)}" target="_blank" rel="noopener">${esc(displayName(pdf))}</a> (PDF, ${fmtSize(pdf.size)}).` : ''}</p>
+    </header>
+    <div class="syllabus-list">${NOTES.semesters.map((sem) => `
+      <section class="syllabus-sem">
+        <div class="section-heading"><h2>${esc(sem.title)}</h2><span>${sem.credits ? plural(sem.credits, 'credit') : ''}</span></div>
+        <ul>${sem.subjects.map((sub) => syllabusItem(sem, sub)).join('')}</ul>
+      </section>`).join('')}</div>`;
+  window.scrollTo(0, 0);
+}
+
+// ---------- page: question banks ----------
+
+function bankGroups() {
+  return NOTES.semesters.filter((sem) => sem.started).flatMap((sem) => sem.subjects
+    .map((sub) => ({ sem, sub, files: ALL_FILES.filter((x) => x.sub === sub && isBank(x.f)) }))
+    .filter((g) => g.files.length));
+}
+
+function showBanks() {
+  app.dataset.page = 'banks';
+  setLayout('page');
+  document.title = 'Question banks | MCA28 Notes';
+  const groups = bankGroups();
+  app.innerHTML = `
+    ${crumbPath([['Home', '#/'], ['Question banks', '']])}
+    <header class="page-head">
+      <h1>Question banks</h1>
+      <p class="sub">Question banks, answer keys and assignment answers from every subject.</p>
+    </header>
+    ${groups.map((g) => `
+      <section>
+        <h2><a class="plain-link" href="${subHref(g.sem, g.sub)}">${esc(g.sub.title)}</a></h2>
+        <div class="filebox"><ul class="files">${g.files.map((x) => fileRow(g.sem, g.sub, x.f, x.repo)).join('')}</ul></div>
+      </section>`).join('') || '<p class="muted">No question banks yet.</p>'}`;
+  window.scrollTo(0, 0);
+}
+
+// ---------- page: a semester (home) ----------
+
+// The newest files of a semester. Several files added to one folder on the same day count as one entry.
+function recentGroups(sem, limit = 6) {
+  const groups = new Map();
+  ALL_FILES.filter((x) => x.sem === sem && x.f.a).forEach((x) => {
+    const folder = x.f.p.includes('/') ? x.f.p.slice(0, x.f.p.lastIndexOf('/')) : '';
+    const key = `${x.sub.id}|${folder}|${new Date(x.f.a * 1000).toDateString()}`;
+    if (!groups.has(key)) groups.set(key, { sub: x.sub, folder, a: 0, items: [] });
+    const g = groups.get(key);
+    g.items.push(x);
+    g.a = Math.max(g.a, x.f.a);
+  });
+  return [...groups.values()].sort((a, b) => b.a - a.a).slice(0, limit);
+}
+
+function recentRow(sem, g) {
+  if (g.items.length === 1) {
+    const x = g.items[0];
+    const { href, attrs } = fileLink(sem, x.sub, x.f, x.repo);
+    return `<li class="row"><a href="${href}"${attrs}><span class="row-main"><span class="row-title">${esc(displayName(x.f))}</span>
+      <span class="row-meta">${esc(x.sub.short)} · ${KIND_LABEL[x.f.kind] || 'File'}</span></span><span class="row-side">${fmtDate(g.a)}</span></a></li>`;
+  }
+  const name = g.folder ? g.folder.split('/').map((s) => s.replace(/_/g, ' ')).join(' / ') : 'Files';
+  const href = `${subHref(sem, g.sub)}/library${g.folder ? `?q=${encodeURIComponent(g.folder.toLowerCase())}` : ''}`;
+  return `<li class="row"><a href="${href}"><span class="row-main"><span class="row-title">${esc(name)}</span>
+      <span class="row-meta">${esc(g.sub.short)} · ${plural(g.items.length, 'file')}</span></span><span class="row-side">${fmtDate(g.a)}</span></a></li>`;
+}
+
+// Today as YYYY-MM-DD in the reader's own time zone.
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const noticeDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 function showHome(semId) {
   const sem = semById[semId] || currentSem;
   if (!sem) {
@@ -181,35 +314,51 @@ function showHome(semId) {
   app.dataset.page = 'home';
   setLayout('page');
   document.title = sem === currentSem ? 'MCA28 Notes' : `${sem.title} | MCA28 Notes`;
-  const live = sem.subjects.filter((s) => !s.placeholder);
-
-  const subjectRow = (sub) => {
-    const credits = sub.courses.reduce((n, c) => n + (c.credits || 0), 0);
-    const meta = [sub.codes.join(' · '), credits ? plural(credits, 'credit') : ''].filter(Boolean).join(' · ');
-    const options = (sub.courses[0] || {}).options || [];
-    let side = '';
-    if (!sub.placeholder) side = fileCount(sub) ? plural(fileCount(sub), 'file') : '';
-    else if (options.length) side = `Choose 1 of ${options.length}`;
-    else if (sem.started) side = 'Nothing yet';
-    // Courses of a semester that hasn't started have nothing to open yet, except electives (their options).
-    const href = sub.placeholder && !sem.started && !options.length ? '' : subHref(sem, sub);
-    return row(href, sub.title, meta, side);
-  };
+  const lca = labSubject('adbms');
+  const java = labSubject('java');
+  const banks = bankGroups();
+  const nBanks = banks.reduce((n, g) => n + g.files.length, 0);
+  const upcoming = (sem.notices || []).filter((n) => n.date >= todayIso());
+  const recent = sem.started ? recentGroups(sem) : [];
+  const arrow = '<span class="quick-arrow" aria-hidden="true">→</span>';
 
   app.innerHTML = `
     <nav class="semtabs" aria-label="Semesters">${NOTES.semesters.map((s) =>
       `<a href="#/${s.id}"${s === sem ? ' aria-current="page"' : ''}>Sem<span class="long">ester</span> ${s.n}</a>`).join('')}</nav>
-    <header class="page-head">
-      <h1>${esc(sem.title)}</h1>
-      <p class="sub">${[sem.credits ? plural(sem.credits, 'credit') : '', sem.started ? `${plural(live.length, 'subject')} with material` : 'Not started yet: the courses below are from the syllabus'].filter(Boolean).join(' · ')}</p>
-      ${sem.note ? `<p>${esc(sem.note)}</p>` : ''}
+    <header class="dashboard-welcome">
+      <div><p class="eyebrow">MCA · 2026–28 <span class="welcome-dot">•</span> ${esc(sem.title)}</p>
+        <h1>Your study space</h1>
+        <p class="sub">Notes, practice and course material for your semester.</p></div>
+      <a class="syllabus-button" href="#/curriculum">View syllabus <span aria-hidden="true">→</span></a>
     </header>
-    <ul class="rows">${sem.subjects.map(subjectRow).join('')}</ul>
-    ${NOTES.common.length ? `
-      <section>
-        <h2>Course documents</h2>
-        <div class="filebox">${treeHtml(null, null, NOTES.common, '', 'common')}</div>
-      </section>` : ''}`;
+    ${upcoming.length ? `<section class="quick-section notices" aria-label="Coming up">
+      <div class="section-heading"><h2>Coming up</h2></div>
+      <ul class="rows">${upcoming.map((n) => {
+        const inner = `<span class="row-main"><span class="row-title">${esc(n.text)}</span></span><span class="row-side">${noticeDate(n.date)}</span>`;
+        return n.url ? `<li class="row"><a href="${esc(n.url)}" target="_blank" rel="noopener">${inner}</a></li>` : `<li class="row plain">${inner}</li>`;
+      }).join('')}</ul>
+    </section>` : ''}
+    ${(nBanks || lca || java) ? `<section class="quick-section" aria-label="Practice">
+      <div class="section-heading"><h2>Practice</h2><span>Quick access</span></div>
+      <div class="quick-grid">
+        ${nBanks ? `<a class="quick-card" href="#/banks"><span class="quick-icon" aria-hidden="true">Q</span><span><strong>Question banks</strong><small>${plural(nBanks, 'file')} from ${plural(banks.length, 'subject')}, with answers</small></span>${arrow}</a>` : ''}
+        ${lca ? `<a class="quick-card" href="#/adbms"><span class="quick-icon" aria-hidden="true">SQL</span><span><strong>ADBMS lab</strong><small>LCA programs, practicals and viva</small></span>${arrow}</a>` : ''}
+        ${java ? `<a class="quick-card" href="#/java"><span class="quick-icon" aria-hidden="true">{ }</span><span><strong>Java lab</strong><small>Assignments and viva questions</small></span>${arrow}</a>` : ''}
+      </div>
+    </section>` : ''}
+    <section class="courses-section" id="courses">
+      <div class="section-heading"><h2>${esc(sem.title)} courses</h2><span>${plural(sem.subjects.length, 'course')}</span></div>
+      ${!sem.started ? `<p class="section-note">Courses listed from the programme syllabus.</p>` : ''}
+      <div class="course-grid">${sem.subjects.map((sub) => subjectCard(sem, sub)).join('')}</div>
+    </section>
+    ${recent.length ? `<section class="quick-section" aria-label="Recently added">
+      <div class="section-heading"><h2>Recently added</h2><span>Newest first</span></div>
+      <ul class="rows">${recent.map((g) => recentRow(sem, g)).join('')}</ul>
+    </section>` : ''}
+    ${NOTES.common.length ? `<section class="quick-section" aria-label="Course documents">
+      <div class="section-heading"><h2>Course documents</h2><span>For the whole programme</span></div>
+      <div class="filebox">${treeHtml(null, null, NOTES.common, '', 'common')}</div>
+    </section>` : ''}`;
   bindFolders('common');
   window.scrollTo(0, 0);
 }
@@ -218,6 +367,7 @@ function showHome(semId) {
 
 function showSubject(sem, sub, opts = {}) {
   const key = `${sem.id}/${sub.id}`;
+  if (opts.q !== undefined) notesState.filter[key] = opts.q;
   app.dataset.page = 'subject';
   app.dataset.key = key;
   setLayout('page');
@@ -359,5 +509,5 @@ function routeNotes(parts, params) {
   if (mode === 'unit' && sub.units[Number(rest[0]) - 1]) return showUnit(sem, sub, Number(rest[0]));
   // Older links: the viva flashcards are now the viva pages; the library is the subject page's file list.
   if (mode === 'cards' && p === 'viva' && sub.labs) return location.replace(sub.labs === 'java' ? '#/java/viva' : '#/viva');
-  return showSubject(sem, sub, { files: mode === 'library' });
+  return showSubject(sem, sub, { files: mode === 'library', q: params.q });
 }

@@ -7,9 +7,17 @@
   "order": 2,
   "sections": {
     "Units": "Unit notes",
+    "Question_Banks": "Question banks",
     "Slides": "Lecture slides",
     "NotebookLM": "NotebookLM"
   },
   "hide": [],
-  "links": []
+  "links": [],
+  "moved": {
+    "question_bank.md": "Question_Banks/Question_Bank.md",
+    "Question_Bank_Ans.md": "Question_Banks/Question_Bank_Ans.md",
+    "Data_Communication_and_Security_Question_Bank.md": "Question_Banks/End-term_Question_Bank.md",
+    "Data_Communication_and_Security_Answer_Key.md": "Question_Banks/End-term_Answer_Key.md",
+    "Question Bank topic wsie mid term.docx": "Question_Banks/Mid-term topic-wise question bank.docx"
+  }
 }

@@ -30,14 +30,17 @@ Sem1/                       one folder per semester (Sem2/, Sem3/, Sem4/ as they
     Slides/                 lecture slides (PDF or PPTX)
     Reference/              books, papers, handouts
     NotebookLM/             NotebookLM study guides, mind maps, audio overviews
-    Question_Bank.md        important questions
+    Question_Bank.md        important questions (or a Question_Banks/ folder, like DCN)
     Question_Bank_Ans.md    answers
+Sem1/semester.json          the semester's title and upcoming dates (see below)
 Common/                     documents for the whole course: the syllabus PDF and curriculum.json
 ```
 
 - Every top-level folder inside a subject becomes a group in the subject's file list. Files lying directly in the subject folder are listed under "General".
 - **Slides and files also show up on their unit's page** when the name or folder mentions the unit: `Unit 2 Lit Review.pdf`, `Slides/Unit 1/…`, `Module - 2 - Part 1.pdf`.
 - **Name files so they make sense in a list**, e.g. `Unit 2 - Normalization.pdf`, not `IMG_2041.pdf`. On the site, underscores become spaces and the extension is hidden.
+- **Question banks:** put "Question bank", "Answer key", "Answers" or "_Ans" in the file name. Those files are collected on the site's **Question banks** page. Inside them, a heading that starts with `Unit N` (`## Unit 2 — Data Link Layer`) is linked from that unit's page.
+- **Dates come from git.** The site shows when each file was last changed, and the home page lists what was added recently. You don't need to write dates anywhere.
 - **Markdown (`.md`) is best for written notes.** It shows as a formatted page with tables, code and Mermaid diagrams. PDFs open in the browser; PPTX and DOCX files download.
 - **Keep each file under 50 MB.** GitHub refuses anything over 100 MB. Compress big PDFs first (any "compress PDF" tool works), or put the file on Google Drive and add a link instead (see below).
 - **Check for personal details** before uploading: phone numbers, PRNs and other people's submissions.
@@ -125,6 +128,22 @@ It shows as a link on the subject page. Public notebooks only work from a person
 
 For large files such as video overviews or recordings, use the same `links` list without `"type"`, pointing to Google Drive or YouTube.
 
+## Upcoming dates
+
+Exams and deadlines go in the semester's `semester.json`. They show under **Coming up** on the home page until the day has passed:
+
+```json
+{
+  "title": "Semester 1",
+  "notices": [
+    { "date": "2027-01-12", "text": "DCN end-term exam" },
+    { "date": "2027-01-05", "text": "Python assignment 3 due", "url": "https://forms.gle/…" }
+  ]
+}
+```
+
+Dates are written `YYYY-MM-DD`; `url` is optional. Always confirm dates against the official announcement.
+
 ## A new subject or semester
 
 Create the folder, e.g. `Sem2/Advanced_Java/`, add a `subject.json` that names its course code from the syllabus, and add files:
@@ -153,6 +172,7 @@ All `subject.json` fields are optional:
 | `labs` | `"adbms"` or `"java"`: links the subject to its lab pages (programs and viva questions). |
 | `sections` | Nicer titles for folders in the file list, in the order they should appear. |
 | `hide` | Files or folders to keep off the site (`bin`, `*.pages`, `drafts/old.md`). |
+| `moved` | Old links to a renamed or moved file keep working: `{ "Question_Bank_Ans.md": "Question_Banks/Question_Bank_Ans.md" }`. A file moved without being renamed is found automatically. |
 | `links` | Links to outside pages: NotebookLM, Drive folders, YouTube playlists. |
 
 **When a new semester starts,** copy its units from the syllabus PDF into `Common/curriculum.json` (each course has a `units` list like the Semester 1 courses). Then every unit gets its own page.

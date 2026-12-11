@@ -1,6 +1,8 @@
 // Indexes the class material for the website: every SemN/<Subject>/ folder, plus Common/.
 //  - merges in the syllabus (Common/curriculum.json): course codes, credits, assessment, units
 //  - copies every listed file to public/files/<same path as in the repo>
+//  - dates every file from the git history (when it was added, when it last changed)
+//  - links each syllabus unit to the "Unit N" sections of the subject's other notes
 //  - collects the entries of the full-text search index (build.js writes public/search.json)
 //  - returns the index that build.js writes into data.js as window.NOTES
 // Called by build.js. No npm packages needed.
@@ -34,8 +36,10 @@ const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity:
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
 
 // "Question_Bank_Ans.md" -> "Question Bank Ans"; program files keep their real name (same rule as browse.js).
-function displayName(name, kind) {
+function displayName(name, kind, p = '') {
   if (kind === 'code') return name;
+  const unit = p.match(/^units\/unit-(\d+)\.md$/i);
+  if (unit) return `Unit ${unit[1]} notes`;
   return name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim() || name;
 }
 
@@ -57,6 +61,55 @@ const GIT_IGNORED = (() => {
     return [];
   }
 })();
+// When each file was added and last changed, from the git history. Renames keep the original
+// "added" date. Vercel clones only the latest commits, so the build first asks git for the full
+// history; if that fails, files that only appear in the oldest fetched commit get no date.
+const FILE_DATES = (() => {
+  const added = new Map();
+  const changed = new Map();
+  const git = (args, opts = {}) => execSync(`git -c core.quotePath=false ${args}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024, ...opts }).toString();
+  let shallow = false;
+  try {
+    shallow = git('rev-parse --is-shallow-repository').trim() === 'true';
+    if (shallow) {
+      try {
+        git('fetch --unshallow --quiet', { timeout: 90000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+        shallow = false;
+      } catch (e) { /* keep the shallow history */ }
+    }
+    const gitDir = path.resolve(ROOT, git('rev-parse --git-dir').trim());
+    const cut = new Set(shallow && fs.existsSync(path.join(gitDir, 'shallow')) ? fs.readFileSync(path.join(gitDir, 'shallow'), 'utf8').split('\n').filter(Boolean) : []);
+    let when = 0;
+    let skip = false;
+    for (const line of git('log --reverse --no-merges -M --name-status --format="@%H %ct"').split('\n')) {
+      if (line.startsWith('@')) {
+        const [hash, t] = line.slice(1).split(' ');
+        when = Number(t);
+        skip = cut.has(hash); // the oldest fetched commit of a shallow clone "adds" every file
+        continue;
+      }
+      if (!line || skip) continue;
+      const [status, a, b] = line.split('\t');
+      if (status[0] === 'R') {
+        added.set(b, added.has(a) ? added.get(a) : when);
+        changed.set(b, status === 'R100' && changed.has(a) ? changed.get(a) : when);
+        added.delete(a);
+        changed.delete(a);
+      } else if (status[0] === 'A' || status[0] === 'C') {
+        const p = status[0] === 'C' ? b : a;
+        added.set(p, when);
+        changed.set(p, when);
+      } else if (status[0] === 'D') {
+        added.delete(a);
+        changed.delete(a);
+      } else {
+        changed.set(a, when);
+      }
+    }
+  } catch (e) { /* no git: no dates */ }
+  return { added, changed, shallow };
+})();
+
 const gitIgnored = (repoRel) => GIT_IGNORED.some((p) => (p.endsWith('/') ? `${repoRel}/`.startsWith(p) : repoRel === p));
 
 function builtInSkip(name) {
@@ -91,8 +144,11 @@ function readJson(file) {
 
 // ---------- folders ----------
 
-function fileEntry(abs, rel, name) {
-  return { name, p: rel, kind: kindOf(name), size: fs.statSync(abs).size };
+function fileEntry(abs, rel, name, repoRel) {
+  const entry = { name, p: rel, kind: kindOf(name), size: fs.statSync(abs).size };
+  if (FILE_DATES.added.has(repoRel)) entry.a = FILE_DATES.added.get(repoRel);
+  if (FILE_DATES.changed.has(repoRel)) entry.m = FILE_DATES.changed.get(repoRel);
+  return entry;
 }
 
 // Returns the tree of one folder: [{ name, children }] for folders (first), then file entries.
@@ -110,7 +166,7 @@ function walk(absDir, relDir, ctx) {
       const children = walk(abs, rel, ctx);
       if (children.length) folders.push({ name: e.name, children });
     } else if (e.isFile()) {
-      const entry = fileEntry(abs, rel, e.name);
+      const entry = fileEntry(abs, rel, e.name, repoRel);
       ctx.copy.push({ abs, repoRel, size: entry.size });
       files.push(entry);
     }
@@ -182,6 +238,24 @@ function readLinks(links, where) {
   });
 }
 
+// "moved": { "old/path.md": "new/path.md" } keeps old links to a renamed or moved file working.
+function readMoved(moved, where) {
+  if (moved === undefined) return {};
+  if (!moved || typeof moved !== 'object' || Array.isArray(moved)) throw new Error(`${where}: "moved" must be an object of "old path": "new path"`);
+  return Object.fromEntries(Object.entries(moved).map(([a, b]) => [String(a), String(b)]));
+}
+
+// semester.json "notices": [{ "date": "2027-01-12", "text": "DCN end-term exam", "url": "…" }]
+function readNotices(list, where) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) throw new Error(`${where}: "notices" must be a list`);
+  return list.map((n, i) => {
+    if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') || !n.text) throw new Error(`${where}: notices[${i}] needs a "date" (YYYY-MM-DD) and a "text"`);
+    if (n.url && !/^https?:\/\//i.test(n.url)) throw new Error(`${where}: notices[${i}].url must be an http(s) link`);
+    return { date: n.date, text: String(n.text), url: n.url ? String(n.url) : '' };
+  }).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function readSubject(semDir, folder, semId, ctxCopy) {
   const dir = `${semDir}/${folder}`;
   const abs = path.join(ROOT, dir);
@@ -219,6 +293,18 @@ function readSubject(semDir, folder, semId, ctxCopy) {
   const files = [];
   sections.forEach((sec) => eachTreeFile(sec.tree, (f) => files.push({ ...f, sec: sec.title })));
 
+  // "Unit N" sections inside the subject's notes (question banks, answer keys…), for the unit pages.
+  const unitRefs = {};
+  files.filter((f) => f.kind === 'note' && !/^units\//i.test(f.p) && !/syllabus/i.test(f.name)).forEach((f) => {
+    const seen = new Set();
+    MD.scanHeadings(fs.readFileSync(path.join(abs, f.p), 'utf8')).forEach((h) => {
+      const m = h.level <= 3 && h.plain.match(/^unit[\s:.–—-]*(\d+)\b/i);
+      if (!m || seen.has(m[1])) return;
+      seen.add(m[1]);
+      (unitRefs[m[1]] = unitRefs[m[1]] || []).push({ p: f.p, h: h.slug, t: h.plain });
+    });
+  });
+
   // Units: from subject.json "units", else the syllabus of the first course that has units.
   const unitSrc = Array.isArray(meta.units) ? meta.units : (courses.find((c) => c.units) || {}).units || [];
   const units = unitSrc.map((u, i) => {
@@ -230,7 +316,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     const related = files
       .filter((f) => f.p !== notesPath && f.kind !== 'code' && f.kind !== 'other' && matches(f.p))
       .map((f) => f.p);
-    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], notes: hasNotes ? notesPath : '', related };
+    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], notes: hasNotes ? notesPath : '', related, refs: unitRefs[n] || [] };
   });
 
   const short = meta.short || (courses[0] && courses[0].short) || meta.title || folder.replace(/_/g, ' ');
@@ -242,7 +328,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
   const search = [{ t: title, s: [codes.join(', '), `${units.length} units`].filter(Boolean).join(' · '), h: hrefBase, c: `${semShort} · ${short}`, k: 'subject' }];
   units.forEach((u) => search.push({ t: `Unit ${u.n}: ${u.title}`, s: u.topics.join(', '), h: `${hrefBase}/unit/${u.n}`, c: `${semShort} · ${short}`, k: 'unit' }));
   files.forEach((f) => {
-    const ctxF = `${semShort} · ${short} · ${displayName(f.name, f.kind)}`;
+    const ctxF = `${semShort} · ${short} · ${displayName(f.name, f.kind, f.p)}`;
     if (f.kind === 'note') {
       const encoded = f.p.split('/').map(encodeURIComponent).join('/');
       search.push(...noteEntries(fs.readFileSync(path.join(abs, f.p), 'utf8'), `${hrefBase}/f/${encoded}`, ctxF));
@@ -266,6 +352,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     labs: meta.labs || '',
     order: courses.length ? courses[0].index : (Number.isFinite(meta.order) ? meta.order : 50) + 100,
     links: readLinks(meta.links, metaFile),
+    moved: readMoved(meta.moved, metaFile),
     counts,
     sections,
     units,
@@ -294,7 +381,8 @@ function placeholderSubject(c, semId) {
     links: [],
     counts: {},
     sections: [],
-    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], notes: '', related: [] })),
+    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], notes: '', related: [], refs: [] })),
+    moved: {},
     placeholder: true,
     search: [{ t: c.title, s: c.elective ? 'Programme elective' : c.code, h: `#/${semId}/${c.code.toLowerCase()}`, c: `Sem ${semId.replace(/\D/g, '')}`, k: 'subject' }],
   };
@@ -328,7 +416,8 @@ function buildNotes() {
     subjects.sort((a, b) => a.order - b.order || natural(a.title, b.title));
     subjects.forEach((s) => { search.push(...s.search); delete s.search; });
     const credits = cur ? cur.courses.reduce((sum, c) => sum + (c.credits || 0), 0) : 0;
-    return { id, n, dir, title: meta.title || `Semester ${n}`, note: meta.note || '', credits, started: !!dir, subjects };
+    const notices = readNotices(meta.notices, `${dir}/semester.json`);
+    return { id, n, dir, title: meta.title || `Semester ${n}`, note: meta.note || '', notices, credits, started: !!dir, subjects };
   });
 
   let common = [];
@@ -352,6 +441,8 @@ function buildNotes() {
     files: copy.length,
     mb: copy.reduce((sum, f) => sum + f.size, 0) / 1048576,
     units: subjects.reduce((sum, s) => sum + s.units.length, 0),
+    dated: (() => { let n = 0; copy.forEach((f) => { if (FILE_DATES.added.has(f.repoRel)) n++; }); return n; })(),
+    shallow: FILE_DATES.shallow,
     warnings,
   };
   return { notes: { semesters, common }, search, stats };
