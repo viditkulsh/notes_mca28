@@ -1,19 +1,16 @@
-// MCA Notes website: plain JavaScript, no framework.
-// All content comes from data.js (build.js); notes, questions and the search index are fetched on demand.
-// Scripts load in this order: mdutil.js (shared with the build), progress.js, browse.js (home, subject,
-// library), reader.js (units and notes), practice.js (questions, practice papers), study.js (flashcards,
-// quizzes), search.js (⌘K), then this file: shared helpers, the ADBMS / Java lab pages and the router.
+// MCA28 Notes: plain JavaScript, no framework.
+// All content comes from data.js (build.js); notes and the search index are fetched on demand.
+// Scripts load in this order: mdutil.js (shared with the build), browse.js (semesters, subjects),
+// viz-*.js (diagrams inside notes), reader.js (units, notes, file viewer), search.js (⌘K), then this
+// file: shared helpers, the ADBMS / Java lab pages and the router.
 // Pages (hash routes; a page may take ?query parameters):
-//   #/  #/sem1          a semester's courses      #/sem1/dcn            subject overview
+//   #/  #/sem2          a semester's subjects     #/sem1/dcn            a subject: units, lab, files
 //   #/sem1/dcn/unit/2   a unit                    #/sem1/dcn/f/<path>   a note or file (?part=&h=)
-//   #/sem1/dcn/questions?unit=2   self-test       #/sem1/dcn/paper      practice paper
-//   #/sem1/dcn/library  all files                 #/sem1/dcn/study      flashcards and quizzes
-//   #/sem1/adbms/cards/<deck>   #/sem1/adbms/quiz/<quiz>                #/progress  your progress
 //   #/adbms       ADBMS LCA programs   #/q/7  one program   #/q/7/postgres
 //   #/prac        ADBMS practicals     #/p/3  one practical
-//   #/viva        ADBMS viva revision
+//   #/viva        ADBMS viva questions (?i=12 opens question 12)
 //   #/java        Java assignments     #/java/3  only assignment 3   #/java/3/12  one question
-//   #/java/viva   Java viva revision
+//   #/java/viva   Java viva questions
 
 const { topics, questions, practicals, viva } = window.LCA;
 const JAVA = window.JAVA;
@@ -33,7 +30,7 @@ const SETS = {
     docTitle: 'ADBMS LCA Programs',
     heading: 'LCA programs',
     lead: () => `${questions.length} lab programs, each with Oracle (PL/SQL) and PostgreSQL code.
-      Preparing for the viva? <a href="#/viva">Revise ${vivaItems.length} viva questions →</a>`,
+      Viva: <a href="#/viva">${vivaItems.length} questions with answers</a>.`,
     placeholder: 'Search: cursor, EMI, INSTR, BANK_CUSTOMERS, Q14…',
   },
   prac: {
@@ -48,7 +45,7 @@ const SETS = {
     docTitle: 'ADBMS Practicals',
     heading: 'Practicals',
     lead: () => `${practicals.length} lab practicals, each with Oracle (PL/SQL) and PostgreSQL code.
-      The ${questions.length} exam programs are under <a href="#/adbms">LCA programs →</a>`,
+      The ${questions.length} exam programs are under <a href="#/adbms">LCA programs</a>.`,
     placeholder: 'Search: trigger, split_part, EXPLAIN, staff, P5…',
   },
 };
@@ -375,7 +372,7 @@ function showDetail(key, n, dbFromUrl) {
       <section class="related">
         <h2>Viva questions on this program</h2>
         ${related.map(vivaCard).join('')}
-        <p class="more"><a href="#/viva">All viva questions →</a></p>
+        <p class="more"><a href="#/viva">All viva questions</a></p>
       </section>` : ''}
 
     <nav class="pager">
@@ -416,8 +413,8 @@ const VIVA = {
     sections: viva,
     items: vivaItems,
     tabs: () => adbmsTabs('viva'),
-    docTitle: 'Viva revision | ADBMS LCA',
-    heading: 'Viva revision',
+    docTitle: 'Viva questions | ADBMS',
+    heading: 'ADBMS viva questions',
     placeholder: 'Search: mutating, %ROWTYPE, histogram, IN OUT…',
     groupHref: (it) => `#/q/${it.n}`, //           "Q7 — ..." -> program Q7
   },
@@ -425,14 +422,14 @@ const VIVA = {
     sections: JAVA.viva,
     items: javaVivaItems,
     tabs: () => javaTabs('viva'),
-    docTitle: 'Viva revision | Java',
-    heading: 'Java viva revision',
+    docTitle: 'Viva questions | Java',
+    heading: 'Java viva questions',
     placeholder: 'Search: JVM, super, checked, synchronized, HashMap…',
     groupHref: (it) => `#/java/${it.refs[0]}`, //  "A3 Q12 — ..." -> #/java/3/12
   },
 };
 
-function showViva(key) {
+function showViva(key, open = -1) {
   const v = VIVA[key];
   const st = state[key];
   app.dataset.page = key;
@@ -461,7 +458,7 @@ function showViva(key) {
   app.innerHTML = `
     ${v.tabs()}
     <h1>${v.heading}</h1>
-    <p class="lead">${v.items.length} questions with short answers. Tap a question to see its answer.</p>
+    <p class="lead">${v.items.length} questions with short answers. Click a question to see its answer.</p>
 
     <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
       placeholder="${esc(v.placeholder)}" aria-label="Search viva questions">
@@ -472,7 +469,6 @@ function showViva(key) {
         ${v.sections.map((s) => `<option value="${s.id}">${s.id}. ${esc(s.title)} (${s.items.length})</option>`).join('')}
       </select>
       <label class="check"><input type="checkbox" id="showall"${state.showAll ? ' checked' : ''}> Show all answers</label>
-      <button id="random" class="btn">Random question</button>
     </div>
 
     <div id="vlist">${v.sections.map(section).join('')}</div>
@@ -512,20 +508,24 @@ function showViva(key) {
     cards.forEach((card) => (card.open = state.showAll));
   });
 
-  document.getElementById('random').addEventListener('click', () => {
-    const visible = cards.filter((c) => !c.hidden);
-    if (!visible.length) return;
-    const card = visible[Math.floor(Math.random() * visible.length)];
-    if (!state.showAll) cards.forEach((c) => (c.open = false));
-    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    card.classList.remove('flash');
-    void card.offsetWidth; // restart the highlight animation
-    card.classList.add('flash');
-  });
-
   highlightBlocks();
   filterViva();
-  window.scrollTo(0, 0);
+  // ?i=N (from the site search): open that question and bring it into view.
+  const card = cards[open];
+  if (card) {
+    if (card.hidden) {
+      st.query = '';
+      st.section = 'all';
+      search.value = '';
+      select.value = 'all';
+      filterViva();
+    }
+    card.open = true;
+    card.classList.add('flash');
+    requestAnimationFrame(() => card.scrollIntoView({ block: 'center' }));
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 
 // ---------- page: Java assignments ----------
@@ -549,7 +549,7 @@ function showJavaList() {
     <h1>Java practical assignments</h1>
     <p class="lead">${JAVA.questions.length} questions from ${JAVA.assignments.length} assignments, each with a complete program
       (or a theory answer with an example program). All programs compile with JDK 25; the applet programs need JDK 25 or older.
-      Preparing for the viva? <a href="#/java/viva">Revise ${javaVivaItems.length} viva questions →</a></p>
+      Viva: <a href="#/java/viva">${javaVivaItems.length} questions with answers</a>.</p>
 
     <input id="search" class="search" type="search" autocomplete="off" value="${esc(st.query)}"
       placeholder="Search: palindrome, Scanner, RandomAccessFile, synchronized…" aria-label="Search Java questions">
@@ -654,7 +654,7 @@ function showJavaDetail(i) {
       <section class="related">
         <h2>Viva questions on this ${q.theory ? 'topic' : 'program'}</h2>
         ${related.map(vivaCard).join('')}
-        <p class="more"><a href="#/java/viva">All Java viva questions →</a></p>
+        <p class="more"><a href="#/java/viva">All Java viva questions</a></p>
       </section>` : ''}
 
     <nav class="pager">
@@ -676,11 +676,10 @@ const themeBtn = document.getElementById('theme');
 function applyTheme(t) {
   if (t === 'light') document.documentElement.dataset.theme = 'light';
   else delete document.documentElement.dataset.theme;
-  themeBtn.textContent = t === 'light' ? '☀' : '☾';
-  const label = t === 'light' ? 'Light theme (switch to dark)' : 'Dark theme (switch to light)';
+  const label = t === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
   themeBtn.title = label;
   themeBtn.setAttribute('aria-label', label);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f5f7fc' : '#070b16');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f7f6f3' : '#141414');
 }
 let theme = 'dark';
 try { theme = localStorage.getItem('mca:theme') === 'light' ? 'light' : 'dark'; } catch (e) { /* storage blocked */ }
@@ -693,14 +692,6 @@ themeBtn.addEventListener('click', () => {
 
 // ---------- router ----------
 
-// Header links: the current semester's courses that have material, then Curriculum.
-document.getElementById('nav').innerHTML = (currentSem ? currentSem.subjects.filter((s) => !s.placeholder) : [])
-  .map((s) => `<a class="course-link" href="${subHref(currentSem, s)}" data-nav="${currentSem.id}/${s.id}"><span class="dot" aria-hidden="true"></span>${esc(s.short)}</a>`)
-  .join('') + '<a href="#/curriculum" data-nav="curriculum">Curriculum</a>';
-// key: "sem1/dcn", "curriculum" or "" (nothing highlighted)
-const highlightNav = (key) =>
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', !!key && link.dataset.nav === key));
-
 function route() {
   const [pathPart, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const parts = pathPart.split('/');
@@ -709,42 +700,25 @@ function route() {
   // Leaving a list: remember where it was scrolled to.
   if (SETS[app.dataset.page]) state[app.dataset.page].scroll = window.scrollY;
   if (app.dataset.page === 'java') state.java.scroll = window.scrollY;
-  if (app.dataset.page === 'subject' || app.dataset.page === 'library') notesState.scroll[app.dataset.key] = window.scrollY;
-  studyKeys = null;
-  stopPageTimer();
+  if (app.dataset.page === 'subject') notesState.scroll[app.dataset.key] = window.scrollY;
   if (Search.isOpen()) Search.close();
   app.dataset.layout = 'page';
+  const vivaOpen = params.i !== undefined && /^\d+$/.test(params.i) ? Number(params.i) : -1;
 
-  if (page === 'progress') {
-    showProgress();
-    highlightNav('');
-    return;
-  }
-  if (page === 'curriculum') {
-    showCurriculum(a);
-    highlightNav('curriculum');
-    return;
-  }
-
-  // Home, semester, subject, unit, note, practice, flashcard and quiz pages.
-  if (!page || /^sem\d+$/i.test(page)) {
-    if (page && a) routeNotes(parts, params);
-    else if (page) showCurriculum(page.toLowerCase());
-    else showHome();
-    highlightNav(page && a ? `${page.toLowerCase()}/${a}` : page ? 'curriculum' : '');
+  // Semesters, subjects, units and notes. "curriculum" and "progress" are older pages.
+  if (!page || /^sem\d+$/i.test(page) || page === 'curriculum' || page === 'progress') {
+    if (/^sem\d+$/i.test(page) && a) routeNotes(parts, params);
+    else showHome(/^sem\d+$/i.test(page) ? page.toLowerCase() : page === 'curriculum' ? a : undefined);
     return;
   }
 
   // "q" -> lca, "p" -> prac; an unknown number falls back to that set's list.
   const key = Object.keys(SETS).find((k) => SETS[k].detail === page || (page && SETS[k].list === page));
-  let nav = 'adbms'; // which lab; the header highlights its semester
   if (page === 'viva') {
-    showViva('viva');
+    showViva('viva', vivaOpen);
   } else if (page === 'java' && a === 'viva') {
-    nav = 'java';
-    showViva('jviva');
+    showViva('jviva', vivaOpen);
   } else if (page === 'java') {
-    nav = 'java';
     const i = JAVA.questions.findIndex((q) => String(q.a) === a && q.id === (b || '').toLowerCase());
     if (i >= 0) {
       showJavaDetail(i);
@@ -760,11 +734,7 @@ function route() {
     showList(key);
   } else {
     showHome(); // unknown route
-    nav = '';
   }
-
-  const lab = nav && labSubject(nav);
-  highlightNav(lab ? `${lab.sem.id}/${lab.sub.id}` : '');
 }
 
 // Press "/" to jump to the page's own search box, or open the site search.

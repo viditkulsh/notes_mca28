@@ -1,6 +1,6 @@
 # Data Link Layer: worked numericals
 
-Short worked examples for the error-control numericals in Unit 2. Try each one on paper first, then reveal the steps.
+Short worked examples for the error-control numericals in Unit 2. Try each one on paper first, then check the steps. Each example has a diagram you can change and step through.
 
 ## VRC (even parity)
 
@@ -13,6 +13,10 @@ Data: `1011001`. Find the parity bit, then check the received unit `10110011`.
 Even parity needs an even total, so the parity bit is **0**. Send `10110010`.
 ## Check the received unit
 `10110011` has five 1s, an odd count, so the receiver detects an error. Two flipped bits would keep the count even and slip through.
+```
+
+```visual
+parity
 ```
 
 ## Hamming code for 1011
@@ -32,7 +36,7 @@ Parity bits go at positions 1, 2 and 4; data fills 3, 5, 6, 7: d3 = 1, d5 = 0, d
 Positions 1–7: P1 P2 d3 P4 d5 d6 d7 = **0110011**.
 ```
 
-Flip a bit in the builder below and watch the syndrome point at it:
+Flip a bit below and the syndrome points at it:
 
 ```visual
 hamming
@@ -51,6 +55,10 @@ The remainder is **001**, so the codeword sent is `1101001`.
 Dividing `1101001` by 1011 leaves 000, so no error is detected.
 ```
 
+```visual
+crc
+```
+
 ## Checksum (8-bit words)
 
 Words: `10011001 11100010 00100100 10000100`.
@@ -64,4 +72,8 @@ Words: `10011001 11100010 00100100 10000100`.
 10100000 + 10000100 = 1 00100100. Wrap the carry: 00100100 + 1 = 00100101.
 ## Complement the sum
 Checksum = complement of 00100101 = **11011010**.
+```
+
+```visual
+checksum
 ```

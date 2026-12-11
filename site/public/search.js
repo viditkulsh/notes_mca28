@@ -1,4 +1,4 @@
-// Full-text search over every note heading, question, flashcard, unit, lab program and file.
+// Full-text search over every note heading, unit, lab program, viva question and file.
 // The index (public/search.json) is built by site/build.js and loaded the first time search opens.
 // Open with ⌘K / Ctrl+K, "/" (when the page has no search box of its own) or the header button.
 
@@ -7,17 +7,17 @@ const Search = (() => {
   let loading = null;
   let results = [];
   let active = 0;
-  const KIND = { subject: 'Subject', unit: 'Unit', note: 'Notes', question: 'Question', card: 'Flashcard', cards: 'Flashcards', quiz: 'Quiz', lab: 'Lab', file: 'File' };
-  const BOOST = { subject: 6, unit: 5, question: 3, note: 2, quiz: 1, cards: 1, lab: 2, card: 0, file: 0 };
+  const KIND = { subject: 'Subject', unit: 'Unit', note: 'Notes', lab: 'Lab', viva: 'Viva', file: 'File' };
+  const BOOST = { subject: 6, unit: 5, note: 2, lab: 2, viva: 0, file: 0 };
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   const overlay = document.createElement('div');
   overlay.className = 'search-overlay';
   overlay.hidden = true;
   overlay.innerHTML = `
-    <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search the notes">
+    <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search">
       <input class="search-input" type="search" autocomplete="off" spellcheck="false"
-        placeholder="Search notes, questions, flashcards…" aria-label="Search" aria-controls="search-results">
+        placeholder="Search notes, programs and files" aria-label="Search" aria-controls="search-results">
       <ol class="search-results" id="search-results" role="listbox"></ol>
       <p class="search-hint"><span>↑ ↓ to move · Enter to open · Esc to close</span><span class="search-count"></span></p>
     </div>`;
@@ -58,7 +58,7 @@ const Search = (() => {
     const ws = norm(q).split(/\s+/).filter(Boolean);
     if (!ws.length) {
       results = [];
-      list.innerHTML = '<li class="search-empty">Type a topic, a question or a file name: “hamming code”, “two-phase commit”, “Kothari”.</li>';
+      list.innerHTML = '<li class="search-empty">Type a topic or a file name, for example “hamming code” or “two-phase commit”.</li>';
       count.textContent = '';
       return;
     }
@@ -90,7 +90,7 @@ const Search = (() => {
           <li role="option" id="sr-${i}" class="search-hit${i === 0 ? ' active' : ''}" data-i="${i}" aria-selected="${i === 0}">
             <span class="sh-title">${mark(e.t, ws)}</span>
             <span class="sh-ctx"><span class="sh-kind">${KIND[e.k] || ''}</span>${esc(e.c || '')}</span>
-            ${e.s && e.k !== 'card' ? `<span class="sh-snippet">${mark(e.s, ws)}</span>` : ''}
+            ${e.s && e.k !== 'viva' ? `<span class="sh-snippet">${mark(e.s, ws)}</span>` : ''}
           </li>`).join('')
       : '<li class="search-empty">Nothing found. Try fewer or different words.</li>';
   }

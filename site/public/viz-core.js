@@ -1,6 +1,5 @@
-// Interactive explainers ("visuals"): small, self-contained diagrams you can click through.
-// Used on unit pages (a tabbed "Visualise it" explorer), on subject overviews (a featured visual)
-// and inside any Markdown note with a fenced block:
+// Interactive diagrams ("visuals"): small, self-contained diagrams you can click through.
+// A Markdown note shows one with a fenced block:
 //   ```visual
 //   hamming
 //   ```
@@ -21,8 +20,7 @@ const Viz = (() => {
     fig.dataset.viz = name;
     fig.innerHTML = `
       <figcaption class="viz-head">
-        <span class="viz-kicker">${def.kicker || 'Interactive'}</span>
-        <h3 class="viz-title">${esc(def.title)}</h3>
+        <span class="viz-title">${esc(def.title)}</span>
         ${def.blurb ? `<p class="viz-blurb">${def.blurb}</p>` : ''}
       </figcaption>
       <div class="viz-body"></div>`;
@@ -43,34 +41,7 @@ const Viz = (() => {
     return fig;
   }
 
-  // Several visuals behind one row of tabs; each is built the first time its tab is opened.
-  function explorer(container, names, key = '') {
-    const list = names.filter(has);
-    if (!list.length) return;
-    let current = 0;
-    try { current = Math.max(0, list.indexOf(sessionStorage.getItem(`viz-tab:${key}`))); } catch (e) { /* ignore */ }
-    const wrap = document.createElement('div');
-    wrap.className = 'viz-explorer';
-    wrap.innerHTML = `
-      ${list.length > 1 ? `<div class="viz-tabs" role="tablist">${list.map((n, i) =>
-        `<button role="tab" data-i="${i}" aria-selected="${i === current}">${esc(registry[n].short || registry[n].title)}</button>`).join('')}</div>` : ''}
-      <div class="viz-panes"></div>`;
-    container.append(wrap);
-    const panes = wrap.querySelector('.viz-panes');
-    const built = {};
-    const show = (i) => {
-      current = i;
-      wrap.querySelectorAll('.viz-tabs button').forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.i) === i)));
-      Object.values(built).forEach((f) => (f.hidden = true));
-      if (!built[i]) built[i] = mount(panes, list[i]);
-      if (built[i]) built[i].hidden = false;
-      try { sessionStorage.setItem(`viz-tab:${key}`, list[i]); } catch (e) { /* ignore */ }
-    };
-    wrap.querySelectorAll('.viz-tabs button').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.i))));
-    show(current);
-  }
-
-  return { register, has, info, mount, explorer };
+  return { register, has, info, mount };
 })();
 
 // ---------- helpers shared by the explainers ----------
@@ -135,8 +106,8 @@ const V = {
 };
 
 // Markdown blocks inside notes:
-//   ```visual   →  an explainer (first line = name)
-//   ```steps    →  a worked example revealed one step at a time ("## Step title" starts a step)
+//   ```visual   →  an interactive diagram (first line = name)
+//   ```steps    →  a worked example as numbered steps ("## Step title" starts a step)
 async function enhanceBlocks(el) {
   el.querySelectorAll('pre > code.language-visual').forEach((code) => {
     const name = code.textContent.trim().split(/\s+/)[0];
@@ -155,11 +126,8 @@ async function enhanceBlocks(el) {
     const card = document.createElement('div');
     card.className = 'worked';
     const bodies = await Promise.all(steps.map((s) => mdHtml(s.body)));
-    card.innerHTML = `<div class="worked-controls"></div><ol class="worked-steps">${steps.map((s, i) =>
-      `<li hidden><h4>${esc(s.title)}</h4><div class="worked-body">${bodies[i]}</div></li>`).join('')}</ol>`;
+    card.innerHTML = `<ol class="worked-steps">${steps.map((s, i) =>
+      `<li><h4>${esc(s.title)}</h4><div class="worked-body">${bodies[i]}</div></li>`).join('')}</ol>`;
     code.parentElement.replaceWith(card);
-    // Direct children only: a step's own body may contain bullet lists.
-    const items = [...card.querySelectorAll('.worked-steps > li')];
-    V.stepper(card.querySelector('.worked-controls'), items.length, (k) => items.forEach((li, i) => (li.hidden = i >= k)), { next: 'Reveal next step', all: 'Show all steps' });
   }
 }
