@@ -1,23 +1,20 @@
 # MCA Notes website (fugdi.vercel.app)
 
-A syllabus-shaped study portal for every semester: a dark indigo/cyan look by default, with a light mode.
+A plain library of the class material, semester by semester. Dark by default, with a light mode.
 
-- **Syllabus:** semesters and courses come from `Common/curriculum.json` (codes, credits, hours, assessment marks, units), transcribed from the syllabus PDF. Courses without a folder yet are listed as placeholders.
-- **Subjects and units:** a short overview per subject (one meta line, the units, practice links), one page per unit (topics, `Units/unit-N.md` notes, its questions, decks and slides), and a Library page with every file.
-- **Explainers:** interactive diagrams per unit (`viz-core.js` framework, `viz-dcn.js` for networks, `viz-more.js` for databases, Java, Python and research). Units list theirs under `visuals` in `curriculum.json`, and notes embed them with a ```` ```visual ```` block. ```` ```steps ```` blocks become step-by-step worked examples.
-- **Slides:** PDFs open in an in-page slide viewer (pdf.js from jsDelivr, loaded on demand). Pages are drawn as you scroll, and unit pages show first-page thumbnails.
-- **Reading:** notes in a three-column layout (subject contents · text · "On this page" with scroll-spy). Long notes are read one part at a time. Markdown is rendered with tables, code, Mermaid and working "Contents" links. PDFs open in the browser, programs are highlighted with Copy / Download, and audio plays inline.
-- **Self-test:** question banks (`*_Ans.md` …) are split into questions. There is a Questions page (answers hidden until opened, "Got it", unit / bank filters, print questions or print with answers) and timed practice papers with self-marking.
-- **Study:** flashcard decks (`*.cards.md`, `*.cards.csv`) with review boxes ("due today"), quizzes (`*.quiz.md`), and the ADBMS and Java viva banks as decks.
-- **Search:** ⌘K / Ctrl+K (or `/`) searches note headings, questions, flashcards, units, lab programs and file names (`public/search.json`).
-- **Progress:** revised units and parts, questions got, and "Continue where you left off". It is kept in the browser, and `#/progress` exports and restores it.
+- **Semesters and subjects:** semesters and courses come from `Common/curriculum.json` (codes, credits, hours, assessment marks, units), transcribed from the syllabus PDF. Courses without a folder yet are still listed.
+- **Subject page:** the course details, its units, its lab pages and every file, grouped by folder, with a filter.
+- **Unit page:** the syllabus topics, the notes from `Units/unit-N.md` and the files for that unit.
+- **Reading:** Markdown notes with tables, code, Mermaid and working "Contents" links, plus an "On this page" list. Long notes are read one part at a time. Programs are highlighted with Copy / Download, images show inline and audio plays inline. PDFs open in the browser; slides and documents download (or open in Microsoft's online viewer).
+- **Diagrams in notes:** a ```` ```visual <name> ```` block shows an interactive diagram (`viz-core.js`, `viz-dcn.js`, `viz-more.js`), and a ```` ```steps ```` block shows a worked example as numbered steps.
+- **Search:** ⌘K / Ctrl+K (or `/`) searches note headings, units, lab programs, viva questions and file names (`public/search.json`).
 - **Lab pages:**
   - **ADBMS:** the 30 LCA programs and the 10 lab practicals, each in Oracle and PostgreSQL, plus the viva questions.
   - **Java:** the 10 practical assignments (134 questions), with programs, notes and theory answers, plus the viva questions.
 
 It is plain HTML, CSS and JavaScript, with no framework and no npm packages. Note pages load `marked` and `DOMPurify` (and `mermaid` when a note has a diagram) from jsDelivr, pinned with integrity hashes.
 
-How to add notes, flashcards, quizzes and NotebookLM material: [CONTRIBUTING.md](../CONTRIBUTING.md).
+How to add notes and NotebookLM material: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## How it works
 
@@ -30,9 +27,8 @@ mitwpu-mca28/
 │   └── curriculum.json           ← the syllabus: semesters, courses, credits, assessment schemes, units, electives
 ├── Sem1/
 │   ├── semester.json             ← optional: { "title": "Semester 1", "note": "…" }
-│   ├── <Subject>/subject.json    ← course codes, short name, faculty, question banks, labs, sections, hide, links
-│   ├── <Subject>/Units/          ← unit-1.md, unit-2.md … (shown on the unit pages)
-│   └── <Subject>/Study/          ← *.cards.md, *.cards.csv, *.quiz.md
+│   ├── <Subject>/subject.json    ← course codes, short name, faculty, labs, sections, hide, links
+│   └── <Subject>/Units/          ← unit-1.md, unit-2.md … (shown on the unit pages)
 ├── Sem1/ADBMS/
 │   ├── prac_adbms/
 │   │   ├── q1.sql … q10.sql      ← practicals P1–P10, PostgreSQL
@@ -48,42 +44,31 @@ mitwpu-mca28/
 │   └── viva_ques/viva_questions.md                           ← Java viva questions
 └── site/
     ├── build.js                  ← parses the lab content above, calls notes.js, writes data.js, search.json and java/
-    ├── notes.js                  ← indexes Sem*/ and Common/ with the syllabus, copies the files, parses
-    │                               question banks, flashcards and quizzes, collects the search index
+    ├── notes.js                  ← indexes Sem*/ and Common/ with the syllabus, copies the files,
+    │                               collects the search index
     └── public/                   ← the website Vercel serves
         ├── index.html, style.css
         ├── mdutil.js             ← heading ids and note parts, shared by notes.js and the browser
-        ├── progress.js           ← progress store (localStorage), "continue", #/progress page
-        ├── browse.js             ← home, curriculum, subject overview, library, flashcard list
-        ├── viz-core.js           ← explainer framework (tabs, steppers, bit cells) and ```visual / ```steps blocks
+        ├── browse.js             ← semester pages and subject pages (units, lab links, files)
+        ├── viz-core.js           ← diagram helpers (steppers, bit cells) and the ```visual / ```steps blocks
         ├── viz-dcn.js            ← OSI, capacity, parity, Hamming, CRC, checksum, ARQ, ALOHA, subnet, TCP handshake
         ├── viz-more.js           ← partitioning, 2PC, exceptions, threads, slicing, aliasing, research process
-        ├── reader.js             ← reader layout, unit pages, notes (parts, "On this page"), slide viewer, file viewer
-        ├── practice.js           ← Questions page (self-test, print) and practice papers
-        ├── study.js              ← flashcard (review boxes) and quiz players
+        ├── reader.js             ← unit pages, notes (parts, "On this page"), file viewer
         ├── search.js             ← the ⌘K search overlay
         ├── app.js                ← shared helpers, ADBMS / Java lab pages, theme toggle, router
         ├── data.js               ← generated (gitignored): window.LCA, window.JAVA, window.NOTES
         ├── search.json           ← generated (gitignored): the search index, loaded when search opens
         ├── files/                ← generated (gitignored): copies of every listed file, same paths as in the repo
-        ├── study/                ← generated (gitignored): one JSON per deck / quiz, questions.json per subject
         └── java/                 ← generated (gitignored): copies of Sem1/JAVA/lca/images
 ```
 
 Only the hand-written HTML, CSS and JS files in `public/` are committed; everything else there is rebuilt on every Vercel deploy.
 
-**Class notes (`notes.js`).** Every `SemN/` folder is a semester and every folder inside it is a subject; `subject.json` is optional. Top-level folders of a subject become its sections (root files go under "General"), ordered by `sections` in `subject.json`, then alphabetically. Not listed: dotfiles, `*.class`, `*.pyc`, `node_modules`, anything git ignores, and the subject's `hide` patterns (gitignore-style: `bin` and `*.pages` match at any depth, `lca/*.pages` is anchored, a folder hides everything in it). `links` entries need a `title` and an http(s) `url`; `"type": "notebooklm"` makes it the "Open in NotebookLM" button. `labs: "adbms"` / `"java"` links the subject to the hand-built lab pages below and adds its viva bank as a flashcard deck. Files over 25 MB get a warning in the build log.
+**Class notes (`notes.js`).** Every `SemN/` folder is a semester and every folder inside it is a subject; `subject.json` is optional. Top-level folders of a subject become its sections (root files go under "General"), ordered by `sections` in `subject.json`, then alphabetically. Not listed: dotfiles, `*.class`, `*.pyc`, `node_modules`, anything git ignores, and the subject's `hide` patterns (gitignore-style: `bin` and `*.pages` match at any depth, `lca/*.pages` is anchored, a folder hides everything in it). `links` entries need a `title` and an http(s) `url`; `"type": "notebooklm"` makes it the "Open in NotebookLM" button. `labs: "adbms"` / `"java"` links the subject to the hand-built lab pages below. Files over 25 MB get a warning in the build log.
 
 **Syllabus and units.** A subject's `codes` link it to courses in `curriculum.json`. Its units come from the first course that has `units` (or from `subject.json` `units`). Files whose path mentions `Unit N` or `Module N` are listed on unit N's page.
 
-**Question banks.** Files named `*_Ans.md`, `*answer key*.md` or `*answers.md`, or those listed in `questionBanks`, are split into questions:
-- A question is an H2/H3 that starts with a label (`U1-Q1.`, `Q12.`, `T3.`, `B1.`, `1.`), and its answer runs to the next heading of the same or higher level.
-- `Unit N` headings set the unit; other headings set a group.
-- The result goes to `public/study/<sem>/<subject>/questions.json`. A file with no questions stays a plain note, and this step never fails the build.
-
 **Notes in parts.** Notes over 25,000 characters are split at the highest heading level that has at least two sections. Heading ids follow GitHub's rules. Both are computed by `mdutil.js`, which the build and the browser share, so search links (`?h=<id>`) land on the right part and heading.
-
-**Flashcards and quizzes.** The formats are in [CONTRIBUTING.md](../CONTRIBUTING.md). The build stops with `file:line` and a short reason when one is malformed (a `Q:` without `A:`, a question without exactly one `- [x]`, a CSV row without a back), the same way it does for the lab content.
 
 **ADBMS.** The title and object name of each LCA program (e.g. `TRG_BANK_ACC_DUP`) come from the first comment line of its Oracle file. The PostgreSQL practical files have no such header, so practicals take their name and title from `questions.json` (`practicals`). The viva page reads three things from the Markdown: `## N. Section` headings, `### Qn — ...` groups and `**N. Question?**` lines.
 
@@ -123,7 +108,7 @@ Tables (| a | b |) and figures (![Figure](../images/A09_Q04.png)) are allowed to
 
 ## Update content
 
-1. Add or edit files under `Sem*/` or `Common/`: notes, slides, flashcards, a `.sql` file, `Sem1/ADBMS/lca/questions.json`, a `viva_questions.md`, or a `Sem1/JAVA/lca/assignments/A*.md` file.
+1. Add or edit files under `Sem*/` or `Common/`: notes, slides, a `.sql` file, `Sem1/ADBMS/lca/questions.json`, a `viva_questions.md`, or a `Sem1/JAVA/lca/assignments/A*.md` file.
 2. Run `node site/build.js`, or just push: Vercel runs it on every deploy.
 
 ## Preview locally
@@ -133,7 +118,7 @@ node site/build.js
 python3 -m http.server -d site/public 8000      # open http://localhost:8000
 ```
 
-Notes, programs, flashcards and quizzes are fetched, so use a local server; opening `index.html` straight from the file only shows the lists.
+Notes and programs are fetched, so use a local server; opening `index.html` straight from the file only shows the lists.
 
 ## Deploy on Vercel
 
@@ -146,23 +131,20 @@ The Vercel project builds from the **repository root**: `vercel.json` sits there
 ## Pages
 
 - **Class notes:**
-  - `#/` is the home page: the current semester's courses, exam prep and a "Continue" link. `#/curriculum` and `#/sem2` list a semester's courses, including semesters that have not started.
-  - `#/sem1/dcn` is the subject overview: syllabus line, units, practice, library.
+  - `#/` shows the current semester's subjects and the course documents; `#/sem2` shows another semester, including ones that have not started.
+  - `#/sem1/dcn` is a subject: course details, units, lab pages and all its files (with a filter). `#/sem1/dcn/library` scrolls straight to the files.
   - `#/sem1/dcn/unit/2` is one unit.
-  - `#/sem1/dcn/library` lists every file, with a filter.
   - `#/sem1/dcn/f/<path inside the subject>` shows one note, program, image, audio or video. For notes, `?part=2` picks a part and `?h=<heading-id>` scrolls to a heading.
-  - `#/sem1/dcn/questions?unit=2&bank=<id>` is the self-test page; `#/sem1/dcn/paper` is a practice paper.
-  - `#/sem1/dcn/study` lists flashcard decks and quizzes. `#/sem1/adbms/cards/<deck>?card=3` is a deck (`…/cards/viva` is the viva bank), and `#/sem1/dcn/quiz/<quiz>` is a quiz.
-  - `#/progress` shows your progress, with backup and restore.
+  - Older links (`#/curriculum`, `#/progress`, `…/questions`, `…/paper`, `…/study`, `…/cards/viva`) still lead somewhere sensible.
 - **ADBMS:**
   - `#/adbms` lists the LCA programs, with search (it also searches inside the code) and topic filters.
   - `#/q/7` shows one program; `#/q/7/postgres` opens the PostgreSQL tab directly.
   - `#/prac` lists the practicals the same way. `#/p/3` shows one; `#/p/3/oracle` opens the Oracle tab directly.
-  - `#/viva` is the viva revision page, with search, a section filter, "Show all answers" and "Random question".
+  - `#/viva` lists the viva questions, with search, a section filter and "Show all answers"; `#/viva?i=12` opens question 12.
 - **Java:**
   - `#/java` lists all 134 questions grouped by assignment, with search (also inside the code).
   - `#/java/3` shows only assignment 3.
   - `#/java/3/12` shows one question, and `#/java/5/p1` shows Assignment 5, Package Q1.
-  - `#/java/viva` is the Java viva revision page, with the same search, section filter, "Show all answers" and "Random question".
+  - `#/java/viva` lists the Java viva questions the same way.
 
-Press ⌘K / Ctrl+K anywhere to search everything. On a page with its own search box (lists, viva, library), `/` jumps to that box; elsewhere it opens the site search.
+Press ⌘K / Ctrl+K anywhere to search everything. On a page with its own search box (lists, viva, files), `/` jumps to that box; elsewhere it opens the site search.

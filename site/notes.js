@@ -1,8 +1,6 @@
 // Indexes the class material for the website: every SemN/<Subject>/ folder, plus Common/.
 //  - merges in the syllabus (Common/curriculum.json): course codes, credits, assessment, units
 //  - copies every listed file to public/files/<same path as in the repo>
-//  - turns flashcard decks (*.cards.md, *.cards.csv) and quizzes (*.quiz.md) into public/study/…json
-//  - splits question banks (*_Ans.md, *answer key*.md, *answers.md) into questions for self-test
 //  - collects the entries of the full-text search index (build.js writes public/search.json)
 //  - returns the index that build.js writes into data.js as window.NOTES
 // Called by build.js. No npm packages needed.
@@ -15,10 +13,8 @@ const MD = require('./public/mdutil.js'); // heading ids and note parts, shared 
 const ROOT = path.join(__dirname, '..'); // repository root
 const PUBLIC = path.join(__dirname, 'public');
 const FILES_OUT = path.join(PUBLIC, 'files');
-const STUDY_OUT = path.join(PUBLIC, 'study');
 const BIG = 25 * 1024 * 1024; // warn above this; GitHub refuses files over 100 MB
 const CURRICULUM = path.join(ROOT, 'Common', 'curriculum.json');
-const BANK_RE = /(_ans|answer[\s_-]*key|answers)\.md$/i; // question banks found without a "questionBanks" list
 
 const KINDS = {
   pdf: 'pdf',
@@ -32,13 +28,10 @@ const KINDS = {
 };
 for (const ext of 'sql java py c cpp h js ts html css json xml yml yaml sh txt r'.split(' ')) KINDS[ext] = 'code';
 
-const CARDS_RE = /\.cards\.(md|csv)$/i;
-const QUIZ_RE = /\.quiz\.md$/i;
 const META_FILES = new Set(['subject.json', 'semester.json', 'curriculum.json']);
 
 const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
-const isFence = (line) => /^\s*(```|~~~)/.test(line);
 
 // "Question_Bank_Ans.md" -> "Question Bank Ans"; program files keep their real name (same rule as browse.js).
 function displayName(name, kind) {
@@ -47,8 +40,6 @@ function displayName(name, kind) {
 }
 
 function kindOf(name) {
-  if (CARDS_RE.test(name)) return 'cards';
-  if (QUIZ_RE.test(name)) return 'quiz';
   const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
   return KINDS[ext] || 'other';
 }
@@ -98,177 +89,6 @@ function readJson(file) {
   }
 }
 
-// ---------- flashcards and quizzes ----------
-
-// *.cards.md:   "# Title", optional intro text, then cards: "Q: question" … "A: answer" (both may span lines).
-function parseCards(text, where) {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
-  let title = '';
-  const desc = [];
-  const cards = [];
-  let cur = null;
-  let field = null;
-  let inFence = false;
-  let fenceLine = 0;
-
-  lines.forEach((line, i) => {
-    if (isFence(line)) {
-      inFence = !inFence;
-      fenceLine = i + 1;
-    } else if (!inFence) {
-      const m = line.match(/^(Q|A):\s?(.*)$/);
-      if (m && m[1] === 'Q') {
-        if (cur && !cur.a.trim()) throw new Error(`${where}:${cur.line}: this card has a "Q:" but no "A:"`);
-        cur = { q: m[2], a: '', line: i + 1 };
-        field = 'q';
-        cards.push(cur);
-        return;
-      }
-      if (m && m[1] === 'A') {
-        if (!cur || field !== 'q') throw new Error(`${where}:${i + 1}: "A:" with no "Q:" before it`);
-        cur.a = m[2];
-        field = 'a';
-        return;
-      }
-    }
-    if (!cur) {
-      const h = !inFence && line.match(/^#\s+(.+)$/);
-      if (h && !title) title = h[1].trim();
-      else desc.push(line);
-      return;
-    }
-    cur[field] += `\n${line}`;
-  });
-
-  if (inFence) throw new Error(`${where}:${fenceLine}: code block is not closed`);
-  if (cur && !cur.a.trim()) throw new Error(`${where}:${cur.line}: this card has a "Q:" but no "A:"`);
-  if (!cards.length) throw new Error(`${where}: no cards found. Start each card with "Q:" and its answer with "A:"`);
-  cards.forEach((c) => {
-    if (!c.q.trim()) throw new Error(`${where}:${c.line}: empty question after "Q:"`);
-  });
-  return { title, desc: desc.join('\n').trim(), cards: cards.map((c) => ({ q: c.q.trim(), a: c.a.trim() })) };
-}
-
-// RFC 4180 CSV (quotes, commas and newlines inside quotes); tab-separated if the first line has tabs but no commas.
-function parseCsvRows(text) {
-  text = text.replace(/^﻿/, '');
-  const first = text.split(/\r?\n/, 1)[0];
-  const sep = first.includes('\t') && !first.includes(',') ? '\t' : ',';
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"' && cell === '') quoted = true;
-    else if (c === sep) { row.push(cell); cell = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else cell += c;
-  }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
-
-// *.cards.csv: front in the first column, back in the second (a NotebookLM / Anki / Quizlet export).
-function parseCardsCsv(text, where) {
-  const rows = parseCsvRows(text);
-  const HEAD = /^(front|back|question|answer|term|definition|q|a|prompt|response)$/i;
-  const cards = [];
-  rows.forEach((r, i) => {
-    if (!r.some((c) => c.trim())) return;
-    if (i === 0 && r.slice(0, 2).every((c) => HEAD.test(c.trim()))) return; // header row
-    if (r.length < 2 || !r[0].trim() || !r[1].trim()) {
-      throw new Error(`${where}: row ${i + 1} needs a front (column 1) and a back (column 2)`);
-    }
-    cards.push({ q: r[0].trim(), a: r[1].trim() });
-  });
-  if (!cards.length) throw new Error(`${where}: no cards found`);
-  return { title: '', desc: '', cards };
-}
-
-// *.quiz.md:
-//   # Title
-//   1. Question (may span lines and contain code blocks)
-//   - [ ] wrong option
-//   - [x] right option        (exactly one)
-//   > Optional explanation
-function parseQuiz(text, where) {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
-  let title = '';
-  const desc = [];
-  const questions = [];
-  let cur = null;
-  let stage = 'pre'; // pre | q | opts | why
-  let inFence = false;
-  let fenceLine = 0;
-
-  const finish = () => {
-    if (!cur) return;
-    if (cur.options.length < 2) throw new Error(`${where}:${cur.line}: a question needs at least 2 options ("- [ ] …")`);
-    const right = cur.correct.filter(Boolean).length;
-    if (right !== 1) throw new Error(`${where}:${cur.line}: mark exactly one option as right with "- [x]" (found ${right})`);
-    questions.push({
-      q: cur.q.trim(),
-      options: cur.options.map((o) => o.trim()),
-      answer: cur.correct.indexOf(true),
-      why: cur.why.trim(),
-    });
-  };
-
-  lines.forEach((line, i) => {
-    const n = i + 1;
-    if (isFence(line)) {
-      if (stage !== 'q') throw new Error(`${where}:${n}: code blocks are only allowed in the question text`);
-      inFence = !inFence;
-      fenceLine = n;
-      cur.q += `\n${line}`;
-      return;
-    }
-    if (inFence) { cur.q += `\n${line}`; return; }
-
-    const qm = line.match(/^(?:Q\s*)?\d+[.)]\s+(.*)$/i);
-    const om = line.match(/^\s*[-*+]\s+\[( |x|X)\]\s+(.*)$/);
-    const wm = line.match(/^>\s?(.*)$/);
-
-    if (qm) {
-      finish();
-      cur = { q: qm[1], options: [], correct: [], why: '', line: n };
-      stage = 'q';
-    } else if (om) {
-      if (!cur) throw new Error(`${where}:${n}: option before the first numbered question`);
-      if (stage === 'why') throw new Error(`${where}:${n}: option after the explanation; put "> …" after all the options`);
-      cur.options.push(om[2]);
-      cur.correct.push(om[1].toLowerCase() === 'x');
-      stage = 'opts';
-    } else if (wm && (stage === 'opts' || stage === 'why')) {
-      cur.why += `${cur.why ? '\n' : ''}${wm[1]}`;
-      stage = 'why';
-    } else if (stage === 'pre') {
-      const h = line.match(/^#\s+(.+)$/);
-      if (h && !title) title = h[1].trim();
-      else desc.push(line);
-    } else if (stage === 'q') {
-      cur.q += `\n${line}`;
-    } else if (line.trim()) {
-      if (stage === 'opts') cur.options[cur.options.length - 1] += ` ${line.trim()}`; // wrapped option text
-      else throw new Error(`${where}:${n}: unexpected text after the explanation (start the next question with "2. …")`);
-    }
-  });
-
-  if (inFence) throw new Error(`${where}:${fenceLine}: code block is not closed`);
-  finish();
-  if (!questions.length) throw new Error(`${where}: no questions found. Start each with "1. …" and list options as "- [ ] …"`);
-  return { title, desc: desc.join('\n').trim(), questions };
-}
-
 // ---------- folders ----------
 
 function fileEntry(abs, rel, name) {
@@ -276,7 +96,6 @@ function fileEntry(abs, rel, name) {
 }
 
 // Returns the tree of one folder: [{ name, children }] for folders (first), then file entries.
-// Flashcard and quiz files go to ctx.study instead of the tree.
 function walk(absDir, relDir, ctx) {
   const folders = [];
   const files = [];
@@ -293,8 +112,7 @@ function walk(absDir, relDir, ctx) {
     } else if (e.isFile()) {
       const entry = fileEntry(abs, rel, e.name);
       ctx.copy.push({ abs, repoRel, size: entry.size });
-      if (entry.kind === 'cards' || entry.kind === 'quiz') ctx.study.push({ abs, rel, repoRel, kind: entry.kind });
-      else files.push(entry);
+      files.push(entry);
     }
   }
   return [...folders, ...files];
@@ -306,29 +124,6 @@ function countKinds(tree, counts = {}) {
     else counts[n.kind] = (counts[n.kind] || 0) + 1;
   }
   return counts;
-}
-
-function readStudy(item, outDir, used) {
-  const text = fs.readFileSync(item.abs, 'utf8');
-  const base = path.basename(item.rel).replace(CARDS_RE, '').replace(QUIZ_RE, '');
-  let data;
-  if (item.kind === 'quiz') data = parseQuiz(text, item.repoRel);
-  else if (/\.csv$/i.test(item.rel)) data = parseCardsCsv(text, item.repoRel);
-  else data = parseCards(text, item.repoRel);
-
-  let id = slugify(base);
-  for (let k = 2; used.has(id); k++) id = `${slugify(base)}-${k}`;
-  used.add(id);
-
-  // An optional "Unit: 2" line in the intro ties the deck or quiz to a syllabus unit.
-  let unit = null;
-  data.desc = (data.desc || '').replace(/^Unit:\s*(\d+)\s*$/im, (_, n) => { unit = Number(n); return ''; }).trim();
-
-  const title = data.title || base.replace(/[_-]+/g, ' ').trim();
-  fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify({ ...data, title, unit, src: item.repoRel }));
-  const items = item.kind === 'quiz' ? data.questions.map((q) => q.q) : data.cards.map((c) => c.q);
-  return { type: item.kind, id, title, unit, count: items.length, src: item.rel, items };
 }
 
 // ---------- syllabus (Common/curriculum.json) ----------
@@ -358,55 +153,13 @@ function courseInfo(c) {
     scheme: c.scheme || '',
     assessment: (curriculum.schemes || {})[c.scheme] || null,
     options: c.elective ? (curriculum.electives || {})[c.elective] || [] : undefined,
-    outcomes: c.outcomes || [],
   };
-}
-
-// ---------- question banks ----------
-
-// A question is an H2 or H3 that starts with a label: "U1-Q1.", "Q12.", "T3.", "B1.", "1.".
-const LABEL_RE = /^(?:(U\d+-Q\d+[a-z]?)|(Q\s?\d+[a-z]?)|([A-Z]{1,2}\d+[a-z]?(?:\s*(?:and|&|,|–|-{1,2})\s*[A-Z]{0,2}\d+[a-z]?)*)|(\d+))[.):]\s+(.+)$/;
-
-// Splits one question-bank Markdown file into questions. Headings that are not questions set the unit
-// ("Unit 2 — …") or a group ("Part A — Theory", "10 Marks Answers"). An answer runs until the next heading
-// at the question's level or above, so sub-headings inside an answer stay in it. Never throws.
-function parseQuestionBank(text) {
-  const lines = text.split(/\r?\n/);
-  const hs = MD.scanHeadings(text);
-  const out = [];
-  let unit = null;
-  let unitLevel = 9;
-  let group = '';
-  let skipUntil = -1;
-  hs.forEach((h, k) => {
-    if (h.line < skipUntil) return;
-    if (/^(table of )?contents$/i.test(h.plain)) {
-      const next = hs.slice(k + 1).find((x) => x.level <= h.level);
-      skipUntil = next ? next.line : lines.length;
-      return;
-    }
-    const m = h.level >= 2 && h.level <= 3 ? h.plain.match(LABEL_RE) : null;
-    if (!m) {
-      const u = h.level <= 2 && h.plain.match(/\bunit[\s:-]*(\d+)\b/i);
-      if (u) { unit = Number(u[1]); unitLevel = h.level; group = h.plain; }
-      else if (h.level <= unitLevel) { unit = null; unitLevel = 9; group = h.plain; }
-      else group = h.plain;
-      return;
-    }
-    const next = hs.slice(k + 1).find((x) => x.level <= h.level);
-    const end = next ? next.line : lines.length;
-    skipUntil = end;
-    const a = lines.slice(h.line + 1, end).join('\n').trim();
-    if (MD.plainBlock(a, 60).length < 20) return; // a heading with no real answer under it
-    out.push({ slug: h.slug, unit, group, label: (m[1] || m[2] || m[3] || m[4]).replace(/\s+/g, ' ').replace(/^Q (\d)/, 'Q$1'), q: m[5].trim(), a });
-  });
-  return out;
 }
 
 // ---------- search index ----------
 
 // One entry per H1–H3 of a note: { t: title, s: snippet, h: link, c: context, k: kind }.
-function noteEntries(text, href, ctx, questionSlugs) {
+function noteEntries(text, href, ctx) {
   const lines = text.split(/\r?\n/);
   const hs = MD.scanHeadings(text);
   return hs
@@ -414,7 +167,7 @@ function noteEntries(text, href, ctx, questionSlugs) {
     .map((h) => {
       const next = hs.find((x) => x.line > h.line);
       const body = lines.slice(h.line + 1, next ? next.line : lines.length).join('\n');
-      return { t: h.plain, s: MD.plainBlock(body, 140), h: `${href}?h=${encodeURIComponent(h.slug)}`, c: ctx, k: questionSlugs.has(h.slug) ? 'question' : 'note' };
+      return { t: h.plain, s: MD.plainBlock(body, 140), h: `${href}?h=${encodeURIComponent(h.slug)}`, c: ctx, k: 'note' };
     });
 }
 
@@ -434,7 +187,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
   const abs = path.join(ROOT, dir);
   const metaFile = `${dir}/subject.json`;
   const meta = readJson(path.join(abs, 'subject.json'));
-  const ctx = { dir, hide: (meta.hide || []).map(globToRegex), copy: ctxCopy, study: [] };
+  const ctx = { dir, hide: (meta.hide || []).map(globToRegex), copy: ctxCopy };
   const tree = walk(abs, '', ctx);
   const id = meta.slug ? slugify(meta.slug) : folder.toLowerCase().replace(/[^a-z0-9_]+/g, '-');
   const labels = meta.sections || {};
@@ -455,15 +208,7 @@ function readSubject(semDir, folder, semId, ctxCopy) {
   if (rootFiles.length) sections.push({ id: '', title: labels[''] || 'General', tree: rootFiles });
   folders.forEach((f) => sections.push({ id: f.name, title: labels[f.name] || f.name.replace(/_/g, ' '), tree: f.children }));
 
-  const used = new Set();
-  const outDir = path.join(STUDY_OUT, semId, id);
-  const study = ctx.study
-    .sort((a, b) => natural(a.rel, b.rel))
-    .map((item) => readStudy(item, outDir, used));
-
   const counts = countKinds(tree);
-  counts.cards = study.filter((s) => s.type === 'cards').length;
-  counts.quiz = study.filter((s) => s.type === 'quiz').length;
 
   // Syllabus courses this folder covers (e.g. Java theory + Java lab).
   const codes = Array.isArray(meta.codes) ? meta.codes : meta.code ? [meta.code] : [];
@@ -485,59 +230,27 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     const related = files
       .filter((f) => f.p !== notesPath && f.kind !== 'code' && f.kind !== 'other' && matches(f.p))
       .map((f) => f.p);
-    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], visuals: u.visuals || [], notes: hasNotes ? notesPath : '', related, questions: 0 };
+    return { n, title: u.title || `Unit ${n}`, sessions: u.sessions || 0, topics: u.topics || [], notes: hasNotes ? notesPath : '', related };
   });
-
-  // Question banks → public/study/<sem>/<subject>/questions.json
-  const bankList = Array.isArray(meta.questionBanks)
-    ? meta.questionBanks
-    : files.filter((f) => f.kind === 'note' && BANK_RE.test(f.name)).map((f) => ({ file: f.p }));
-  const banks = [];
-  const questions = [];
-  const hrefBase = `#/${semId}/${id}`;
-  bankList.forEach((b, i) => {
-    const f = files.find((x) => x.p === b.file);
-    if (!f) { console.warn(`Warning: ${metaFile}: question bank ${b.file} not found`); return; }
-    const qs = parseQuestionBank(fs.readFileSync(path.join(abs, f.p), 'utf8'));
-    if (!qs.length) return;
-    const bankId = slugify(f.p.replace(/\.md$/i, ''));
-    banks.push({ id: bankId, title: b.title || displayName(f.name, 'note'), src: f.p, count: qs.length });
-    qs.forEach((q) => questions.push({ id: `${bankId}:${q.slug}`, bank: bankId, ...q }));
-  });
-  questions.forEach((q) => {
-    const u = units.find((x) => x.n === q.unit);
-    if (u) u.questions++;
-  });
-  if (questions.length) {
-    fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(path.join(outDir, 'questions.json'), JSON.stringify({ banks, questions }));
-  }
 
   const short = meta.short || (courses[0] && courses[0].short) || meta.title || folder.replace(/_/g, ' ');
   const title = meta.title || (courses[0] && courses[0].title) || folder.replace(/_/g, ' ');
   const semShort = `Sem ${semId.replace(/\D/g, '')}`;
+  const hrefBase = `#/${semId}/${id}`;
 
   // Search entries for this subject.
   const search = [{ t: title, s: [codes.join(', '), `${units.length} units`].filter(Boolean).join(' · '), h: hrefBase, c: `${semShort} · ${short}`, k: 'subject' }];
   units.forEach((u) => search.push({ t: `Unit ${u.n}: ${u.title}`, s: u.topics.join(', '), h: `${hrefBase}/unit/${u.n}`, c: `${semShort} · ${short}`, k: 'unit' }));
   files.forEach((f) => {
-    const bankOf = banks.find((b) => b.src === f.p);
-    const ctxF = `${semShort} · ${short} · ${bankOf ? bankOf.title : displayName(f.name, f.kind)}`;
+    const ctxF = `${semShort} · ${short} · ${displayName(f.name, f.kind)}`;
     if (f.kind === 'note') {
-      const qSlugs = new Set(questions.filter((q) => banks.some((b) => b.id === q.bank && b.src === f.p)).map((q) => q.slug));
       const encoded = f.p.split('/').map(encodeURIComponent).join('/');
-      search.push(...noteEntries(fs.readFileSync(path.join(abs, f.p), 'utf8'), `${hrefBase}/f/${encoded}`, ctxF, qSlugs));
+      search.push(...noteEntries(fs.readFileSync(path.join(abs, f.p), 'utf8'), `${hrefBase}/f/${encoded}`, ctxF));
     } else {
       const repo = `${dir}/${f.p}`.split('/').map(encodeURIComponent).join('/');
       const viewable = ['code', 'image', 'audio', 'video'].includes(f.kind);
       search.push({ t: displayName(f.name, f.kind), s: f.p, h: viewable ? `${hrefBase}/f/${f.p.split('/').map(encodeURIComponent).join('/')}` : `files/${repo}`, c: `${semShort} · ${short} · ${f.sec}`, k: 'file' });
     }
-  });
-  study.forEach((it) => {
-    const link = `${hrefBase}/${it.type}/${encodeURIComponent(it.id)}`;
-    search.push({ t: it.title, s: `${it.count} ${it.type === 'quiz' ? 'questions' : 'cards'}`, h: link, c: `${semShort} · ${short} · ${it.type === 'quiz' ? 'Quiz' : 'Flashcards'}`, k: it.type });
-    it.items.forEach((q, i) => search.push({ t: MD.plainInline(q).slice(0, 160), s: it.title, h: it.type === 'cards' ? `${link}?card=${i}` : link, c: `${semShort} · ${short} · ${it.title}`, k: it.type === 'quiz' ? 'quiz' : 'card' }));
-    delete it.items;
   });
 
   return {
@@ -550,17 +263,12 @@ function readSubject(semDir, folder, semId, ctxCopy) {
     courses: courses.map(courseInfo),
     faculty: meta.faculty || '',
     about: meta.about || '',
-    summary: meta.summary || (courses.find((c) => c.summary) || {}).summary || '',
-    featured: meta.featured || (courses.find((c) => c.featured) || {}).featured || '',
     labs: meta.labs || '',
     order: courses.length ? courses[0].index : (Number.isFinite(meta.order) ? meta.order : 50) + 100,
     links: readLinks(meta.links, metaFile),
     counts,
     sections,
-    study,
     units,
-    banks,
-    qcount: questions.length,
     search,
   };
 }
@@ -586,12 +294,7 @@ function placeholderSubject(c, semId) {
     links: [],
     counts: {},
     sections: [],
-    study: [],
-    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], visuals: u.visuals || [], notes: '', related: [], questions: 0 })),
-    summary: c.summary || '',
-    featured: c.featured || '',
-    banks: [],
-    qcount: 0,
+    units: (c.units || []).map((u, i) => ({ n: i + 1, title: u.title, sessions: u.sessions || 0, topics: u.topics || [], notes: '', related: [] })),
     placeholder: true,
     search: [{ t: c.title, s: c.elective ? 'Programme elective' : c.code, h: `#/${semId}/${c.code.toLowerCase()}`, c: `Sem ${semId.replace(/\D/g, '')}`, k: 'subject' }],
   };
@@ -599,7 +302,6 @@ function placeholderSubject(c, semId) {
 
 function buildNotes() {
   fs.rmSync(FILES_OUT, { recursive: true, force: true });
-  fs.rmSync(STUDY_OUT, { recursive: true, force: true });
 
   const copy = [];
   const folders = new Map(
@@ -617,7 +319,7 @@ function buildNotes() {
       ? fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
         .filter((e) => e.isDirectory() && !builtInSkip(e.name) && !gitIgnored(`${dir}/${e.name}`))
         .map((e) => readSubject(dir, e.name, id, copy))
-        .filter((s) => s.sections.length || s.study.length || s.links.length || s.codes.length)
+        .filter((s) => s.sections.length || s.links.length || s.codes.length)
       : [];
     // Syllabus courses that no folder covers yet.
     const covered = new Set(subjects.flatMap((s) => s.codes));
@@ -631,7 +333,7 @@ function buildNotes() {
 
   let common = [];
   if (fs.existsSync(path.join(ROOT, 'Common'))) {
-    common = walk(path.join(ROOT, 'Common'), '', { dir: 'Common', hide: [], copy, study: [] });
+    common = walk(path.join(ROOT, 'Common'), '', { dir: 'Common', hide: [], copy });
     eachTreeFile(common, (f) => search.push({ t: displayName(f.name, f.kind), s: 'Course document', h: `files/Common/${f.p.split('/').map(encodeURIComponent).join('/')}`, c: 'Course documents', k: 'file' }));
   }
 
@@ -649,13 +351,10 @@ function buildNotes() {
     subjects: subjects.length,
     files: copy.length,
     mb: copy.reduce((sum, f) => sum + f.size, 0) / 1048576,
-    decks: subjects.reduce((sum, s) => sum + (s.counts.cards || 0), 0),
-    quizzes: subjects.reduce((sum, s) => sum + (s.counts.quiz || 0), 0),
     units: subjects.reduce((sum, s) => sum + s.units.length, 0),
-    questions: subjects.map((s) => (s.qcount ? `${s.short} ${s.qcount}` : '')).filter(Boolean).join(', '),
     warnings,
   };
   return { notes: { semesters, common }, search, stats };
 }
 
-module.exports = { buildNotes, parseCards, parseCardsCsv, parseQuiz, parseQuestionBank };
+module.exports = { buildNotes };

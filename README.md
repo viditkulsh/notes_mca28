@@ -4,7 +4,7 @@
 
 Unofficial, student-maintained notes for the MCA (2026–28 batch) at MIT World Peace University.
 
-Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**. It is organised like the syllabus: semester, then course (code, credits, marks split, outcomes), then one page per unit. Each unit page has interactive explainers (Hamming code, CRC, sliding windows, subnetting, two-phase commit and more), notes and the professors' slides in an in-page viewer. Question banks become a self-test page and timed practice papers. There are flashcards that come back for review, quizzes, the ADBMS and Java lab pages, and ⌘K search through every note. The site is rebuilt from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+Everything here is also on the website **[fugdi.vercel.app](https://fugdi.vercel.app)**, a plain library of the class material: pick a semester, then a subject, and you get its units, notes, slides, lab programs and every file, plus search across all of it. The site is rebuilt from this repository ([site/](site/)) every time something is pushed. Want to add notes? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 These are **not** official course materials — they're personal notes, practice programs, and important questions collected by students while going through the course. Use them as a supplement to your own study, and expect the occasional mistake.
 
@@ -33,13 +33,12 @@ mitwpu-mca28/
 ├── Sem1/
 │   ├── semester.json              # the semester's title on the website
 │   ├── ADBMS/
-│   │   ├── subject.json           # course codes, question banks, section titles, files to hide
+│   │   ├── subject.json           # course codes, section titles, files to hide
 │   │   ├── Units/                 # unit-1.md, unit-2.md … notes shown on each unit's page
 │   │   ├── Question_Bank.md       # important questions — unit-wise, then by lecture date
 │   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
 │   │   ├── Important_Links.md     # shared sheets, drive folders and exam dates
 │   │   ├── Slides/                # lecture slides
-│   │   ├── Study/                 # flashcards (*.cards.md) and quizzes (*.quiz.md)
 │   │   ├── lca/                   # LCA lab-test solutions, questions.json, viva questions
 │   │   ├── prac_adbms/            # SQL labs (q1–q10.sql, trigger.sql) + local Supabase setup
 │   │   └── theo_adbms/            # SQL written during theory lectures
@@ -47,8 +46,8 @@ mitwpu-mca28/
 │   │   ├── Question_Bank.md       # official question bank, unit-wise
 │   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
 │   │   ├── Syllabus.md            # exam syllabus
-│   │   ├── Slides/                # Module 1–2 lecture slides
-│   │   └── Study/                 # quizzes
+│   │   ├── Units/                 # unit notes (unit-2.md: worked numericals)
+│   │   └── Slides/                # Module 1–2 lecture slides
 │   ├── JAVA/
 │   │   ├── Question_Bank.md       # Unit 1 question bank (theory, MCQs, practicals)
 │   │   ├── Question_Bank_Ans.md   # structured answers to the question bank
@@ -70,7 +69,7 @@ mitwpu-mca28/
 │   └── peace/                     # CCA submission dates, brief and study material
 ├── Sem2/ … Sem4/                  # added when each semester starts
 ├── site/                          # fugdi.vercel.app: build.js, notes.js + public/ (HTML, CSS, JS)
-├── CONTRIBUTING.md                # how to add notes, flashcards and quizzes
+├── CONTRIBUTING.md                # how to add notes
 └── vercel.json                    # Vercel build settings for the website
 ```
 
@@ -95,9 +94,9 @@ Compiled Java output (`Sem1/JAVA/bin/`) and the local Supabase state (`Sem1/ADBM
 
 ## Contributing
 
-Everyone is welcome to contribute — professors' notes and slides, solved practicals, question banks, flashcards, quizzes, NotebookLM study guides, or anything else that would help the batch. Whatever you add shows up on the website on its own.
+Everyone is welcome to contribute — professors' notes and slides, solved practicals, question banks, NotebookLM study guides, or anything else that would help the batch. Whatever you add shows up on the website on its own.
 
-**[CONTRIBUTING.md](CONTRIBUTING.md)** explains where to put files, how to write flashcards and quizzes, and how to send them as a pull request.
+**[CONTRIBUTING.md](CONTRIBUTING.md)** explains where to put files and how to send them as a pull request.
 
 ## Stay connected
 

@@ -8,7 +8,6 @@
   "sections": {
     "Units": "Unit notes",
     "Slides": "Lecture slides",
-    "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
     "lec": "Lecture programs",
     "basics": "Basics",
@@ -19,11 +18,5 @@
   "hide": [
     "CCA2/*.docx"
   ],
-  "links": [],
-  "questionBanks": [
-    {
-      "file": "Question_Bank_Ans.md",
-      "title": "Question bank"
-    }
-  ]
+  "links": []
 }

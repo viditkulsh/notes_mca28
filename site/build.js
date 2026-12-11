@@ -1,7 +1,8 @@
 // Builds public/data.js from the content folders:
 //  - window.LCA / window.JAVA: the ADBMS and Java lab pages (programs, practicals, viva), parsed below
 //  - window.NOTES: every semester's class material, indexed by notes.js (which also copies the files
-//    to public/files/ and writes the flashcards and quizzes to public/study/)
+//    to public/files/)
+// and public/search.json, the index behind the site search.
 // It also copies the Java figures to public/java/.
 // Run from anywhere:  node site/build.js
 // No npm packages needed.
@@ -432,13 +433,13 @@ const java = readJava();
 copyJavaImages();
 const { notes, search, stats } = buildNotes();
 
-// Full-text search: the lab programs join the notes, units, questions, flashcards and files from notes.js.
+// Full-text search: the lab programs and viva questions join the notes, units and files from notes.js.
 const htmlText = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 data.questions.forEach((q) => search.push({ t: `Q${q.n} ${q.name}`, s: q.title, h: `#/q/${q.n}`, c: 'Sem 1 · ADBMS · LCA programs', k: 'lab' }));
 data.practicals.forEach((q) => search.push({ t: `P${q.n} ${q.name}`, s: q.title, h: `#/p/${q.n}`, c: 'Sem 1 · ADBMS · Practicals', k: 'lab' }));
 java.questions.forEach((q) => search.push({ t: `A${q.a} ${q.label}`, s: htmlText(q.question).slice(0, 140), h: `#/java/${q.a}/${q.id}`, c: 'Sem 1 · Java · Assignments', k: 'lab' }));
-viva.flatMap((s) => s.items).forEach((it, i) => search.push({ t: htmlText(it.q).slice(0, 160), s: 'ADBMS viva', h: `#/sem1/adbms/cards/viva?card=${i}`, c: 'Sem 1 · ADBMS · Viva', k: 'card' }));
-java.viva.flatMap((s) => s.items).forEach((it, i) => search.push({ t: htmlText(it.q).slice(0, 160), s: 'Java viva', h: `#/sem1/java/cards/viva?card=${i}`, c: 'Sem 1 · Java · Viva', k: 'card' }));
+viva.flatMap((s) => s.items).forEach((it, i) => search.push({ t: htmlText(it.q).slice(0, 160), s: 'ADBMS viva', h: `#/viva?i=${i}`, c: 'Sem 1 · ADBMS · Viva', k: 'viva' }));
+java.viva.flatMap((s) => s.items).forEach((it, i) => search.push({ t: htmlText(it.q).slice(0, 160), s: 'Java viva', h: `#/java/viva?i=${i}`, c: 'Sem 1 · Java · Viva', k: 'viva' }));
 fs.writeFileSync(path.join(PUBLIC, 'search.json'), JSON.stringify(search));
 
 fs.writeFileSync(
@@ -458,7 +459,7 @@ console.log(
 );
 console.log(
   `Notes: ${stats.semesters} semester(s), ${stats.subjects} subjects, ${stats.units} units, ${stats.files} files ` +
-    `(${stats.mb.toFixed(1)} MB copied to public/files/), ${stats.decks} flashcard decks, ${stats.quizzes} quizzes`
+    `(${stats.mb.toFixed(1)} MB copied to public/files/)`
 );
-console.log(`Questions: ${stats.questions || 'none'}; search index: ${search.length} entries (${(fs.statSync(path.join(PUBLIC, 'search.json')).size / 1024).toFixed(0)} KB)`);
+console.log(`Search index: ${search.length} entries (${(fs.statSync(path.join(PUBLIC, 'search.json')).size / 1024).toFixed(0)} KB)`);
 stats.warnings.forEach((w) => console.warn(`Warning: ${w}`));

@@ -9,7 +9,6 @@
   "labs": "java",
   "sections": {
     "Units": "Unit notes",
-    "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
     "lca": "Practical assignments",
     "src": "Programs"
@@ -19,19 +18,5 @@
     "lib",
     "lca/*.pages"
   ],
-  "links": [],
-  "questionBanks": [
-    {
-      "file": "JAVA_UNIT1_Question_Bank_Ans.md",
-      "title": "Unit 1 question bank"
-    },
-    {
-      "file": "Question_Bank_Ans.md",
-      "title": "Question bank: theory and programs"
-    },
-    {
-      "file": "javacca2_answers.md",
-      "title": "CCA 2 answers"
-    }
-  ]
+  "links": []
 }

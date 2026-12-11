@@ -65,10 +65,6 @@
                 "Nyquist theorem",
                 "Shannon's capacity",
                 "Switching techniques: TDM, FDM"
-              ],
-              "visuals": [
-                "osi",
-                "capacity"
               ]
             },
             {
@@ -91,14 +87,6 @@
                 "ALOHA",
                 "CSMA protocols",
                 "Collision-free protocols"
-              ],
-              "visuals": [
-                "parity",
-                "hamming",
-                "crc",
-                "checksum",
-                "arq",
-                "aloha"
               ]
             },
             {
@@ -117,9 +105,6 @@
                 "Causes and effects of congestion",
                 "Congestion control: leaky bucket and token bucket",
                 "Network Address Translation (NAT)"
-              ],
-              "visuals": [
-                "subnet"
               ]
             },
             {
@@ -129,9 +114,6 @@
                 "Process-to-process delivery",
                 "User datagram (UDP)",
                 "Transmission Control Protocol (TCP)"
-              ],
-              "visuals": [
-                "handshake"
               ]
             },
             {
@@ -155,15 +137,13 @@
               ]
             }
           ],
-          "summary": "Six units from the physical layer to network security, with interactive explainers for the numericals.",
           "outcomes": [
             "Describe and explain the structure and operation of computer networks, including the OSI and TCP/IP models and the functionality of each layer.",
             "Analyse and apply techniques for error detection and correction, framing, and channel allocation to enhance data transmission reliability.",
             "Analyse network addressing schemes, routing protocols, and congestion control techniques for efficient and effective data delivery.",
             "Interpret the roles and functionalities of transport and application layer protocols, such as TCP, UDP, DNS, SMTP, and FTP, in network communication.",
             "Identify common network security threats and explain foundational security measures, including cryptographic concepts, firewalls, and VPNs."
-          ],
-          "featured": "osi"
+          ]
         },
         {
           "code": "MCA40150",
@@ -233,9 +213,6 @@
                 "Nested try blocks",
                 "Multiple catch statements",
                 "User-defined exceptions"
-              ],
-              "visuals": [
-                "exceptions"
               ]
             },
             {
@@ -262,9 +239,6 @@
                 "Synchronization",
                 "Inter-thread communication",
                 "Suspending, resuming and stopping threads"
-              ],
-              "visuals": [
-                "threads"
               ]
             },
             {
@@ -290,13 +264,11 @@
               ]
             }
           ],
-          "summary": "Object-oriented Java across eight units, from classes and inheritance to threads, GUI and collections.",
           "outcomes": [
             "Create Java applications using object-oriented concepts.",
             "Understand and apply the concepts of exception handling.",
             "Apply the concepts of multithreading, Java collections and file handling."
-          ],
-          "featured": "threads"
+          ]
         },
         {
           "code": "MCA40160",
@@ -334,10 +306,6 @@
                 "Concurrency control",
                 "Distributed query processing",
                 "Three-tier client-server architecture"
-              ],
-              "visuals": [
-                "partitioning",
-                "twopc"
               ]
             },
             {
@@ -385,12 +353,10 @@
               ]
             }
           ],
-          "summary": "Parallel, distributed, object-oriented, XML and mobile databases.",
           "outcomes": [
             "Design parallel and distributed databases.",
             "Work on mobile and XML databases."
-          ],
-          "featured": "twopc"
+          ]
         },
         {
           "code": "MCA40170",
@@ -434,10 +400,6 @@
                 "Tuples",
                 "Sets",
                 "Dictionaries and their methods"
-              ],
-              "visuals": [
-                "slicing",
-                "aliasing"
               ]
             },
             {
@@ -463,14 +425,12 @@
               ]
             }
           ],
-          "summary": "Python from the basics to functions, data structures, regular expressions, modules and OOP.",
           "outcomes": [
             "Read, write and debug Python programs to solve computational problems.",
             "Select and use suitable programming constructs and data objects like lists, sets, tuples and dictionaries for a given problem.",
             "Be proficient in handling functions and modules in Python.",
             "Understand object-oriented programming using Python."
-          ],
-          "featured": "slicing"
+          ]
         },
         {
           "code": "MCA40180",
@@ -532,9 +492,6 @@
                 "Criteria of good research",
                 "Nature of computer science research",
                 "Defining the research problem"
-              ],
-              "visuals": [
-                "research"
               ]
             },
             {
@@ -591,14 +548,12 @@
               ]
             }
           ],
-          "summary": "The research process: problem, literature review, research design, analysis, ethics and publishing.",
           "outcomes": [
             "Understand the critical importance of methodology in research.",
             "Analyse and comprehend the collected data using appropriate statistical tools and techniques.",
             "Identify and select appropriate techniques and strategies for developing the research framework.",
             "Understand and write research papers that are methodologically sound and conceptually cohesive."
-          ],
-          "featured": "research"
+          ]
         },
         {
           "code": "PCE10040",

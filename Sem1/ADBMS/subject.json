@@ -10,7 +10,6 @@
   "sections": {
     "Units": "Unit notes",
     "Slides": "Lecture slides",
-    "Study": "Flashcards & quizzes",
     "NotebookLM": "NotebookLM",
     "lca": "LCA exam programs",
     "prac_adbms": "Lab practicals",
@@ -21,15 +20,5 @@
     "prac_adbms/prac_notes.md",
     "theo_adbms/docker-compose.yml"
   ],
-  "links": [],
-  "questionBanks": [
-    {
-      "file": "Question_Bank_Ans.md",
-      "title": "Unit-wise question bank"
-    },
-    {
-      "file": "cca_ques_bank-answer-key.md",
-      "title": "CCA question bank: distributed databases"
-    }
-  ]
+  "links": []
 }
