@@ -12,7 +12,9 @@
     "NotebookLM": "NotebookLM"
   },
   "hide": [],
-  "links": [],
+  "links": [
+    { "title": "DCN mind map", "url": "https://notebooklm.link.google/ujgFd140koIf", "type": "notebooklm" }
+  ],
   "moved": {
     "question_bank.md": "Question_Banks/Question_Bank.md",
     "Question_Bank_Ans.md": "Question_Banks/Question_Bank_Ans.md",
